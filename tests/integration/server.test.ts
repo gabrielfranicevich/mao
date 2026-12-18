@@ -378,13 +378,15 @@ test("synchronizes public and private game state over authenticated room sockets
 
     const guestCard = guestState.private.hand[0];
     const hostUpdatePromise = nextSocketEvent(hostSocket, "game:state");
+    const guestUpdatePromise = nextSocketEvent(guestSocket, "game:state");
     const result = await guestSocket.emitWithAck("game:action", {
       type: "play-card",
       playerId: guest.player.id,
       card: guestCard
     });
     assert.deepEqual(result, { ok: true });
-    const hostUpdate = await hostUpdatePromise;
+    const [hostUpdate, guestUpdate] = await Promise.all([hostUpdatePromise, guestUpdatePromise]);
+    assert.equal(guestUpdate.public.players.find((player) => player.id === guest.player.id).handCount, 1);
     assert.equal(hostUpdate.public.players.find((player) => player.id === guest.player.id).handCount, 1);
     assert.equal(hostUpdate.public.tableCardPlayerId, guest.player.id);
     assert.equal(hostUpdate.public.deckSize, 45);

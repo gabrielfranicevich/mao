@@ -112,9 +112,14 @@ test("creates rooms, joins with guest sessions, and starts games", async () => {
   const started = await startResponse.json();
   assert.equal(started.room.status, "active");
   assert.ok(started.game.tableCard);
-  assert.deepEqual(started.game.players.map((player) => player.hand.length), [3, 3]);
+  assert.deepEqual(started.game.players.map((player) => player.handCount), [3, 3]);
+  assert.equal(started.game.players[1].hand.length, 0);
 
-  const card = started.game.players[1].hand[0];
+  const guestGameResponse = await fetch(baseUrl + "/api/games/" + started.game.id, {
+    headers: { authorization: "Bearer " + joined.token }
+  });
+  const guestGame = await guestGameResponse.json();
+  const card = guestGame.players[1].hand[0];
   const forbidden = await fetch(`${baseUrl}/api/games/${started.game.id}/actions`, {
     method: "POST",
     headers: {

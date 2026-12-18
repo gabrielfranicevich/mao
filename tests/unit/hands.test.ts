@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { availableCardCount, createDeck } from "../../src/services/game/deck.ts";
-import { drawHand, drawIntoHand, removeFromHand, returnHandCard } from "../../src/services/game/hands.ts";
+import { availableCardCount, createDeck } from "../../src/services/cards/deck.ts";
+import { drawHand, drawIntoHand, removeFromHand, returnHandCard } from "../../src/services/cards/hands.ts";
 import { createPlayer } from "../../src/services/game/models.ts";
 
 test("deals a hand with the requested number of cards", () => {

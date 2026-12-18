@@ -38,9 +38,20 @@ export function drawCard(deck: Deck): Card {
   }
 
   if (deck.available.length === 0) {
-    throw new RangeError("No cards are currently available");
+    deck.available.push(...createSpanishDeck());
+    deck.packsCreated += 1;
   }
 
   const index = randomIndex(deck.available.length, deck.random);
   return deck.available.splice(index, 1)[0]!;
+}
+
+export function returnCard(deck: Deck, card: Card): void {
+  if (deck.mode === "non-repeating") {
+    deck.available.push(card);
+  }
+}
+
+export function availableCardCount(deck: Deck): number {
+  return deck.mode === "random" ? Number.POSITIVE_INFINITY : deck.available.length;
 }

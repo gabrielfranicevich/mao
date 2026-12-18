@@ -471,6 +471,82 @@ const roomCreateSchema = z.object({
 }).strict();
 const roomJoinSchema = z.object({ name: z.string().trim().min(1).max(64) }).strict();
 
+const gameConfigResponseSchema = z.object({
+  deckMode: z.enum(["random", "non-repeating"]),
+  initialHandSize: z.number().int().nonnegative()
+});
+
+const proposalStatusSchema = z.enum(["pending", "accepted", "rejected", "applied"]);
+const penaltyProposalResponseSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.literal("penalty"),
+  proposerId: z.string().min(1),
+  targetPlayerId: z.string().min(1),
+  count: z.number().int().positive(),
+  recoverPlayedCard: z.boolean(),
+  reservedCard: cardSchema.optional(),
+  votes: z.record(z.boolean()),
+  status: proposalStatusSchema
+});
+const cardReturnProposalResponseSchema = z.object({
+  id: z.string().uuid(),
+  kind: z.literal("card-return"),
+  proposerId: z.string().min(1),
+  targetPlayerId: z.string().min(1),
+  percentage: z.number().positive().max(100),
+  returnedCount: z.number().int().nonnegative().optional(),
+  votes: z.record(z.boolean()),
+  status: proposalStatusSchema
+});
+const gameResponseSchema = z.object({
+  id: z.string().uuid(),
+  status: z.enum(["active", "finished"]),
+  config: gameConfigResponseSchema,
+  tableCard: cardSchema,
+  players: z.array(z.object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    hand: z.array(cardSchema),
+    handCount: z.number().int().nonnegative()
+  })),
+  proposals: z.array(z.discriminatedUnion("kind", [
+    penaltyProposalResponseSchema,
+    cardReturnProposalResponseSchema
+  ]))
+});
+const roomResponseSchema = z.object({
+  id: z.string().uuid(),
+  code: z.string().regex(/^[A-F0-9]{8}$/),
+  status: z.enum(["waiting", "active"]),
+  config: z.object({
+    deckMode: z.enum(["random", "non-repeating"]),
+    initialHandSize: z.number().int().nonnegative().optional()
+  }),
+  hostPlayerId: z.string().uuid(),
+  players: z.array(z.object({
+    id: z.string().uuid(),
+    name: z.string().min(1)
+  }))
+});
+const guestSessionResponseSchema = z.object({
+  room: roomResponseSchema,
+  player: z.object({ id: z.string().uuid(), name: z.string().min(1) }),
+  token: z.string().min(32)
+});
+const roomStateResponseSchema = z.object({
+  room: roomResponseSchema,
+  game: gameResponseSchema.nullable(),
+  player: z.object({
+    id: z.string().uuid(),
+    roomId: z.string().uuid(),
+    name: z.string().min(1)
+  })
+});
+const roomStartResponseSchema = z.object({
+  room: roomResponseSchema,
+  game: gameResponseSchema
+});
+
 const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("play-card"), playerId: z.string().min(1), card: cardSchema }).strict(),
   z.object({ type: z.literal("propose-penalty"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), count: z.number().int().positive(), recoverPlayedCard: z.boolean().optional() }).strict(),
@@ -481,7 +557,7 @@ const actionSchema = z.discriminatedUnion("type", [
 ]);
 
 function serializeGame(game, viewerId = null) {
-  return {
+  return gameResponseSchema.parse({
     id: game.id,
     status: game.status,
     config: game.config,
@@ -493,7 +569,7 @@ function serializeGame(game, viewerId = null) {
       handCount: player.hand.length
     })),
     proposals: game.proposals
-  };
+  });
 }
 
 function executeAction(game, body) {
@@ -564,7 +640,7 @@ export async function createApp(options = {}) {
     }
     try {
       const created = await roomService.create(parsed.data);
-      return reply.code(201).send(created);
+      return reply.code(201).send(guestSessionResponseSchema.parse(created));
     } catch (error) {
       return reply.code(422).send({ error: error.message });
     }
@@ -577,7 +653,7 @@ export async function createApp(options = {}) {
     }
     try {
       const joined = await roomService.join(request.params.code, parsed.data.name);
-      return reply.code(200).send(joined);
+      return reply.code(200).send(guestSessionResponseSchema.parse(joined));
     } catch (error) {
       const status = error instanceof RangeError ? 404 : 409;
       return reply.code(status).send({ error: error.message });
@@ -595,7 +671,7 @@ export async function createApp(options = {}) {
     const gameId = await roomService.getGameId(room.id);
     const game = gameId ? (database ? await loadGame(database.pool, gameId) : games.get(gameId)) : null;
     if (game) games.set(game.id, game);
-    return { room, game: game ? serializeGame(game, player.id) : null, player };
+    return roomStateResponseSchema.parse({ room, game: game ? serializeGame(game, player.id) : null, player });
   });
 
   app.post("/api/rooms/:id/start", async (request, reply) => {
@@ -613,7 +689,7 @@ export async function createApp(options = {}) {
       games.set(game.id, game);
       if (database) await persistGame(database.db, game, room.id);
       else await roomService.attachGame(room.id, game.id);
-      return reply.code(201).send({ room: activeRoom, game: serializeGame(game, player.id) });
+      return reply.code(201).send(roomStartResponseSchema.parse({ room: activeRoom, game: serializeGame(game, player.id) }));
     } catch (error) {
       return reply.code(409).send({ error: error.message });
     }

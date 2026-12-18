@@ -235,6 +235,13 @@ Jugador 2</textarea>
         const tableSection = node("section");
         tableSection.append(node("h3", "Mesa"));
         tableSection.append(node("p", "Carta actual: " + cardName(game.tableCard)));
+        tableSection.append(node("h4", "Pila de la mesa"));
+        const tableHistory = node("ol");
+        for (const entry of game.tableHistory) {
+          const owner = game.players.find((player) => player.id === entry.playerId);
+          tableHistory.append(node("li", cardName(entry.card) + " · " + (owner?.name ?? "Neutral")));
+        }
+        tableSection.append(tableHistory);
         gameSection.append(tableSection);
 
         const playerHeading = node("h3", "Jugadores y cartas");

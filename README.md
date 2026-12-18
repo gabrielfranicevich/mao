@@ -5,8 +5,9 @@ Online multiplayer Mao using a 48-card Spanish deck.
 ## Stack
 
 - TypeScript for domain logic.
-- Node.js HTTP service for the initial deployment.
-- React, Fastify, Socket.IO, and PostgreSQL are planned for the game implementation.
+- Fastify HTTP API with Zod request validation.
+- PostgreSQL with Drizzle ORM for room, guest-session, game-state, and action-event persistence.
+- React and Socket.IO remain planned for the next frontend and realtime milestones.
 - Node's built-in test runner for the layered test suite.
 
 ## Domain foundation
@@ -33,7 +34,7 @@ The repository is configured for Render as a Node.js web service:
 - Start command: `pnpm start`
 - Node.js: 22.16.0 or newer.
 
-The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. Set `DATABASE_URL` to a PostgreSQL connection string to enable durable room, guest-session, and game-state storage. Without it, the server uses in-memory storage for local development. The root path serves an unstyled game page. It can create games, play cards, propose and vote on penalties, propose unanimous card returns, and end a game. `POST /api/games` creates a game, `GET /api/games/:id` retrieves it, and `POST /api/games/:id/actions` processes game actions. Game state is currently in memory and is lost when the process restarts.
+The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. Set `DATABASE_URL` to a PostgreSQL connection string to enable durable room, guest-session, and game-state storage. Without it, the server uses in-memory storage for local development. The root path serves an unstyled game page. It can create games, play cards, propose and vote on penalties, propose unanimous card returns, and end a game. `POST /api/games` creates a game, `GET /api/games/:id` retrieves it, and `POST /api/games/:id/actions` processes game actions. Room and game state are persisted when `DATABASE_URL` is configured. In-memory mode is retained for local development without PostgreSQL.
 
 ## Test structure
 

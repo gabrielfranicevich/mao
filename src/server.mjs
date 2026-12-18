@@ -14,8 +14,7 @@ import { finishGame } from "./domain/lifecycle.ts";
 import { createRealtimeServer } from "./server/realtime.mjs";
 
 const games = new Map();
-const sourceDirectory = dirname(fileURLToPath(import.meta.url));
-const projectDirectory = resolve(sourceDirectory, "..");
+const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 
 const cardSchema = z.object({
@@ -227,12 +226,6 @@ export async function createApp(options = {}) {
   }
 
   app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(await readFile(resolve(projectDirectory, "dist/index.html"), "utf8")));
-  app.get("/main.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "main.ts"), "utf8")));
-  app.get("/components/dom.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "components/dom.ts"), "utf8")));
-  app.get("/components/player-select.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "components/player-select.ts"), "utf8")));
-  app.get("/data/cards.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "data/cards.ts"), "utf8")));
-  app.get("/hooks/useSession.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "hooks/useSession.ts"), "utf8")));
-  app.get("/utils/api.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "utils/api.ts"), "utf8")));
 
   app.get("/health", async () => ({ status: "ok", service: "mao" }));
   app.get("/api/health", async () => ({

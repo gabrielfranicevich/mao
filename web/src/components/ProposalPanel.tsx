@@ -8,7 +8,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction }) {
   const [percentage, setPercentage] = useState("");
 
   const otherPlayers = game.players.filter((player) => player.id !== currentPlayerId);
-  const eligibleTargets = game.players.filter((player) => player.handCount > 10 && player.id !== currentPlayerId);
+  const eligibleTargets = game.players.filter((player) => player.handCount > 10);
 
   function proposePenalty(event) {
     event.preventDefault();

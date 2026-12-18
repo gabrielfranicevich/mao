@@ -83,7 +83,7 @@ Jugador 2</textarea>
       let currentGame = null;
       let currentRoom = null;
       let currentPlayer = null;
-      let sessionToken = null;
+      let sessionToken = sessionStorage.getItem("mao-session-token");
 
       function node(tag, content) {
         const element = document.createElement(tag);
@@ -130,6 +130,20 @@ Jugador 2</textarea>
       }
 
 
+
+      async function refreshRoom() {
+        if (!currentRoom || !sessionToken) return;
+        const response = await fetch("/api/rooms/" + currentRoom.id, {
+          headers: { authorization: "Bearer " + sessionToken }
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "No se pudo actualizar la sala");
+        currentRoom = result.room;
+        currentPlayer = result.player;
+        renderRoom(result.room);
+        if (result.game) renderGame(result.game);
+      }
+
       function renderRoom(room) {
         currentRoom = room;
         roomSection.replaceChildren();
@@ -140,6 +154,10 @@ Jugador 2</textarea>
           players.append(node("li", player.name + (player.id === room.hostPlayerId ? " (anfitrión)" : "")));
         }
         roomSection.append(players);
+        const refresh = node("button", "Actualizar sala");
+        refresh.type = "button";
+        refresh.addEventListener("click", () => refreshRoom().catch((error) => { message.textContent = error.message; }));
+        roomSection.append(refresh);
         if (room.status === "waiting" && currentPlayer?.id === room.hostPlayerId) {
           const start = node("button", "Iniciar partida");
           start.type = "button";
@@ -366,6 +384,16 @@ Jugador 2</textarea>
         gameSection.append(finishForm);
       }
 
+
+      const savedRoomId = sessionStorage.getItem("mao-room-id");
+      if (sessionToken && savedRoomId) {
+        refreshRoom().catch(() => {
+          sessionStorage.removeItem("mao-session-token");
+          sessionStorage.removeItem("mao-room-id");
+          sessionToken = null;
+        });
+      }
+
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
         message.textContent = "";
@@ -550,7 +578,7 @@ export async function createApp(options = {}) {
     const gameId = await roomService.getGameId(room.id);
     const game = gameId ? (database ? await loadGame(database.pool, gameId) : games.get(gameId)) : null;
     if (game) games.set(game.id, game);
-    return { room, game: game ? serializeGame(game) : null };
+    return { room, game: game ? serializeGame(game) : null, player };
   });
 
   app.post("/api/rooms/:id/start", async (request, reply) => {

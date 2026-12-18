@@ -173,7 +173,8 @@ Jugador 2</textarea>
         percentage.min = "0.01";
         percentage.max = "100";
         percentage.step = "any";
-        percentage.value = "";\n        percentage.required = true;
+        percentage.value = "";
+        percentage.required = true;
         returnForm.append(
           node("label", "Propone "), returnProposer,
           node("label", " Jugador con más de 10 cartas "), returnTarget,

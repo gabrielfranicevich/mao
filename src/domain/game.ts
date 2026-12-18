@@ -28,7 +28,33 @@ export interface GameState {
     readonly initialHandSize: number;
   };
   status: "active" | "finished";
+  lastPlayedCards: Record<string, Card>;
+  proposals: GameProposal[];
 }
+
+export interface PenaltyProposal {
+  readonly id: string;
+  readonly kind: "penalty";
+  readonly proposerId: string;
+  readonly targetPlayerId: string;
+  readonly count: number;
+  readonly recoverPlayedCard: boolean;
+  readonly reservedCard?: Card;
+  votes: Record<string, boolean>;
+  status: "pending" | "accepted" | "rejected";
+}
+
+export interface CardReturnProposal {
+  readonly id: string;
+  readonly kind: "card-return";
+  readonly proposerId: string;
+  readonly targetPlayerId: string;
+  readonly percentage: number;
+  votes: Record<string, boolean>;
+  status: "pending" | "accepted" | "rejected";
+}
+
+export type GameProposal = PenaltyProposal | CardReturnProposal;
 
 export function createGame(setup: GameSetup): GameState {
   const id = setup.id.trim();
@@ -74,7 +100,9 @@ export function createGame(setup: GameSetup): GameState {
       deckMode,
       initialHandSize
     },
-    status: "active"
+    status: "active",
+    lastPlayedCards: {},
+    proposals: []
   };
 }
 

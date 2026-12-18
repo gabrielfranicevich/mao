@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createGame } from "../../src/domain/game.ts";
+import { playCard } from "../../src/domain/actions.ts";
+import { availableCardCount } from "../../src/domain/deck.ts";
+
+function makeGame() {
+  return createGame({
+    id: "game",
+    players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
+    config: { deckMode: "non-repeating", initialHandSize: 2 },
+    random: () => 0
+  });
+}
+
+test("allows any player to play a card from their hand", () => {
+  const game = makeGame();
+  const card = game.players[0]!.hand[0]!;
+
+  assert.deepEqual(playCard(game, "p1", card), card);
+  assert.equal(game.players[0]!.hand.length, 1);
+  assert.equal(availableCardCount(game.deck), 45);
+  assert.deepEqual(game.lastPlayedCards.p1, card);
+});
+
+test("does not impose turn, suit, or value restrictions", () => {
+  const game = makeGame();
+  const firstCard = game.players[0]!.hand[0]!;
+  const secondCard = game.players[1]!.hand[0]!;
+
+  playCard(game, "p2", secondCard);
+  playCard(game, "p1", firstCard);
+
+  assert.equal(game.players[0]!.hand.length, 1);
+  assert.equal(game.players[1]!.hand.length, 1);
+});
+
+test("rejects cards not held by the player", () => {
+  const game = makeGame();
+
+  assert.throws(() => playCard(game, "p1", { suit: "copas", value: 12 }), /does not hold/);
+});
+
+test("rejects unknown players and finished games", () => {
+  const game = makeGame();
+
+  assert.throws(() => playCard(game, "missing", game.players[0]!.hand[0]!), /does not belong/);
+  game.status = "finished";
+  assert.throws(() => playCard(game, "p1", game.players[0]!.hand[0]!), /not active/);
+});

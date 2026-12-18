@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { randomIndex } from "../../src/domain/random.ts";
+import { randomIndex } from "../../src/services/game/random.ts";
 
 test("maps random values to valid indexes", () => {
   assert.equal(randomIndex(48, () => 0), 0);

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createGame } from "../../src/domain/game.ts";
-import { playCard } from "../../src/domain/actions.ts";
-import { availableCardCount } from "../../src/domain/deck.ts";
-import { proposePenalty } from "../../src/domain/penalties.ts";
-import { finishGame } from "../../src/domain/lifecycle.ts";
+import { createGame } from "../../src/services/game/game.ts";
+import { playCard } from "../../src/services/game/actions.ts";
+import { availableCardCount } from "../../src/services/game/deck.ts";
+import { proposePenalty } from "../../src/services/game/penalties.ts";
+import { finishGame } from "../../src/services/game/lifecycle.ts";
 
 function makeGame() {
   return createGame({

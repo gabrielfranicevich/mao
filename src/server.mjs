@@ -546,7 +546,12 @@ export async function createApp(options = {}) {
     });
   }
 
-  app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(page));
+  app.get("/", async (_request, reply) => {
+    const content = process.env.NODE_ENV === "production"
+      ? page.replace("<section>\\n        <h2>Partida directa (modo de desarrollo)</h2>", "<section hidden>\\n        <h2>Partida directa (modo de desarrollo)</h2>")
+      : page;
+    return reply.type("text/html; charset=utf-8").send(content);
+  });
 
   app.get("/health", async () => ({ status: "ok", service: "mao" }));
   app.get("/api/health", async () => ({
@@ -669,6 +674,7 @@ export async function createApp(options = {}) {
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
+    if (!roomId && process.env.NODE_ENV === "production") return reply.code(404).send({ error: "Game not found" });
     let viewerId = null;
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);

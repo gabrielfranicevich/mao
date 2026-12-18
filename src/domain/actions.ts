@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { Card } from "./cards.ts";
 import { returnCard, type Deck } from "./deck.ts";
 import { removeFromHand } from "./hands.ts";
@@ -12,9 +13,11 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   const played = removeFromHand(player, card);
   returnCard(game.deck, played);
   game.tableCard = played;
-  game.tableHistory.push({ card: played, playerId });
+  const playId = randomUUID();
+  game.tableHistory.push({ card: played, playerId, playId });
   game.tableCardPlayerId = playerId;
   game.lastPlayedCards[playerId] = played;
+  game.lastPlayedPlayIds[playerId] = playId;
 
   return played;
 }

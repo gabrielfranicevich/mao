@@ -24,7 +24,7 @@ export interface GameState {
   readonly players: Player[];
   readonly deck: Deck;
   tableCard: Card;
-  tableHistory: { card: Card; playerId: string | null }[];
+  tableHistory: { card: Card; playerId: string | null; playId: string | null }[];
   tableCardPlayerId: string | null;
   readonly config: {
     readonly deckMode: DeckMode;
@@ -43,6 +43,7 @@ export interface PenaltyProposal {
   readonly count: number;
   readonly recoverPlayedCard: boolean;
   readonly reservedCard?: Card;
+  readonly reservedPlayId?: string;
   votes: Record<string, boolean>;
   status: "pending" | "accepted" | "rejected" | "applied";
 }
@@ -103,8 +104,9 @@ export function createGame(setup: GameSetup): GameState {
     players,
     deck,
     tableCard,
-    tableHistory: [{ card: tableCard, playerId: null }],
+    tableHistory: [{ card: tableCard, playerId: null, playId: null }],
     tableCardPlayerId: null,
+    lastPlayedPlayIds: {},
     config: {
       deckMode,
       initialHandSize

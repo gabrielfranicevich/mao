@@ -492,6 +492,7 @@ const penaltyProposalResponseSchema = z.object({
   count: z.number().int().positive(),
   recoverPlayedCard: z.boolean(),
   reservedCard: cardSchema.optional(),
+  reservedPlayId: z.string().uuid().optional(),
   votes: z.record(z.boolean()),
   status: proposalStatusSchema
 });
@@ -510,7 +511,7 @@ const gameResponseSchema = z.object({
   status: z.enum(["active", "finished"]),
   config: gameConfigResponseSchema,
   tableCard: cardSchema,
-  tableHistory: z.array(z.object({ card: cardSchema, playerId: z.string().min(1).nullable() })),
+  tableHistory: z.array(z.object({ card: cardSchema, playerId: z.string().min(1).nullable(), playId: z.string().uuid().nullable() })),
   tableCardPlayerId: z.string().min(1).nullable(),
   players: z.array(z.object({
     id: z.string().min(1),

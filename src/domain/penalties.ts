@@ -31,6 +31,7 @@ export function proposePenalty(
   }
 
   let reservedCard;
+  let reservedPlayId;
 
   if (recoverPlayedCard) {
     const lastPlayed = game.lastPlayedCards[targetPlayerId];
@@ -40,6 +41,7 @@ export function proposePenalty(
     }
 
     reservedCard = takeAvailableCard(game.deck, lastPlayed);
+    reservedPlayId = game.lastPlayedPlayIds[targetPlayerId];
 
     if (!reservedCard) {
       throw new Error("The recently played card is no longer available");
@@ -53,7 +55,7 @@ export function proposePenalty(
     targetPlayerId,
     count,
     recoverPlayedCard,
-    ...(reservedCard ? { reservedCard } : {}),
+    ...(reservedCard ? { reservedCard, reservedPlayId } : {}),
     votes: {},
     status: "pending"
   };
@@ -127,19 +129,17 @@ export function resolvePenaltyProposal(
   }
 
   if (proposal.reservedCard) {
-    if (
-      game.tableCardPlayerId === proposal.targetPlayerId &&
-      game.tableCard.suit === proposal.reservedCard.suit &&
-      game.tableCard.value === proposal.reservedCard.value &&
-      game.tableHistory.length > 1
-    ) {
+    if (game.tableHistory.at(-1)?.playId === proposal.reservedPlayId && game.tableHistory.length > 1) {
       game.tableHistory.pop();
       const previousTableCard = game.tableHistory[game.tableHistory.length - 1]!;
       game.tableCard = previousTableCard.card;
       game.tableCardPlayerId = previousTableCard.playerId;
     }
     target.hand.push(proposal.reservedCard);
-    delete game.lastPlayedCards[proposal.targetPlayerId];
+    if (game.lastPlayedPlayIds[proposal.targetPlayerId] === proposal.reservedPlayId) {
+      delete game.lastPlayedCards[proposal.targetPlayerId];
+      delete game.lastPlayedPlayIds[proposal.targetPlayerId];
+    }
   }
 
   proposal.status = "applied";

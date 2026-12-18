@@ -3,13 +3,10 @@ import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
 import { Script } from "node:vm";
 
-const server = createApp();
+const server = await createApp();
+await server.listen({ port: 0, host: "127.0.0.1" });
 
-await new Promise((resolve) => {
-  server.listen(0, "127.0.0.1", resolve);
-});
-
-const address = server.address();
+const address = server.server.address();
 
 if (!address || typeof address === "string") {
   throw new Error("Test server did not bind to a TCP port");
@@ -18,9 +15,7 @@ if (!address || typeof address === "string") {
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-  });
+  await server.close();
 });
 
 async function createTestGame(initialHandSize = 2) {

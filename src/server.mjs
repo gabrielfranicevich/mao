@@ -1,4 +1,6 @@
-import { createServer } from "node:http";
+import Fastify from "fastify";
+import { z } from "zod";
+import { initializeDatabase, loadGames, persistGame } from "./persistence/database.ts";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
@@ -343,76 +345,159 @@ function executeAction(game, body) {
   }
 }
 
-export function createApp() {
-  return createServer(async (request, response) => {
-    const url = new URL(request.url ?? "/", "http://localhost");
 
-    if (request.method === "GET" && url.pathname === "/") {
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end(page);
-      return;
+const cardSchema = z.object({
+  suit: z.enum(["oros", "copas", "espadas", "bastos"]),
+  value: z.number().int().min(1).max(12)
+}).strict();
+
+const playerSchema = z.object({
+  id: z.string().trim().min(1).max(128),
+  name: z.string().trim().min(1).max(64)
+}).strict();
+
+const gameSetupSchema = z.object({
+  players: z.array(playerSchema).min(2),
+  config: z.object({
+    deckMode: z.enum(["random", "non-repeating"]),
+    initialHandSize: z.number().int().min(0).max(1000).optional()
+  }).strict()
+}).strict();
+
+const actionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("play-card"), playerId: z.string().min(1), card: cardSchema }).strict(),
+  z.object({ type: z.literal("propose-penalty"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), count: z.number().int().positive(), recoverPlayedCard: z.boolean().optional() }).strict(),
+  z.object({ type: z.literal("vote-penalty"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
+  z.object({ type: z.literal("propose-card-return"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), percentage: z.number().positive().max(100) }).strict(),
+  z.object({ type: z.literal("vote-card-return"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
+  z.object({ type: z.literal("finish"), playerId: z.string().min(1) }).strict()
+]);
+
+function serializeGame(game) {
+  return {
+    id: game.id,
+    status: game.status,
+    config: game.config,
+    tableCard: game.tableCard,
+    players: game.players.map((player) => ({
+      id: player.id,
+      name: player.name,
+      hand: player.hand
+    })),
+    proposals: game.proposals
+  };
+}
+
+function executeAction(game, body) {
+  switch (body.type) {
+    case "play-card":
+      playCard(game, body.playerId, body.card);
+      break;
+    case "propose-penalty":
+      proposePenalty(game, body.proposerId, body.targetPlayerId, body.count, body.recoverPlayedCard);
+      break;
+    case "vote-penalty":
+      votePenaltyProposal(game, body.proposalId, body.voterId, body.approve);
+      break;
+    case "propose-card-return":
+      proposeCardReturn(game, body.proposerId, body.targetPlayerId, body.percentage);
+      break;
+    case "vote-card-return":
+      voteCardReturnProposal(game, body.proposalId, body.voterId, body.approve);
+      break;
+    case "finish":
+      finishGame(game, body.playerId);
+      break;
+    default:
+      throw new TypeError("Unknown game action");
+  }
+}
+
+export async function createApp(options = {}) {
+  const app = Fastify({ logger: false, bodyLimit: 65536 });
+  const games = new Map();
+  const queues = new Map();
+  const database = options.database ?? (process.env.DATABASE_URL
+    ? await initializeDatabase(process.env.DATABASE_URL)
+    : null);
+
+  if (database) {
+    for (const game of await loadGames(database.db)) games.set(game.id, game);
+    app.addHook("onClose", async () => database.pool.end());
+  }
+
+  function enqueue(gameId, operation) {
+    const previous = queues.get(gameId) ?? Promise.resolve();
+    const current = previous.then(operation, operation);
+    const tracked = current.catch(() => {});
+    queues.set(gameId, tracked);
+    return current.finally(() => {
+      if (queues.get(gameId) === tracked) queues.delete(gameId);
+    });
+  }
+
+  app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(page));
+
+  app.get("/health", async () => ({ status: "ok", service: "mao" }));
+  app.get("/api/health", async () => ({
+    status: "ok",
+    service: "mao",
+    persistence: database ? "postgres" : "memory"
+  }));
+
+  app.post("/api/games", async (request, reply) => {
+    const parsed = gameSetupSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game setup" });
     }
 
-    if (request.method === "GET" && (url.pathname === "/health" || url.pathname === "/api/health")) {
-      sendJson(response, 200, { status: "ok", service: "mao" });
-      return;
+    try {
+      const game = createGame({
+        id: randomUUID(),
+        players: parsed.data.players,
+        config: parsed.data.config
+      });
+      games.set(game.id, game);
+      if (database) await persistGame(database.db, game);
+      return reply.code(201).send(serializeGame(game));
+    } catch (error) {
+      return reply.code(422).send({ error: error.message });
     }
-
-    if (request.method === "POST" && url.pathname === "/api/games") {
-      try {
-        const body = await readJson(request);
-        const id = randomUUID();
-        const game = createGame({
-          id,
-          players: body.players,
-          config: body.config
-        });
-        games.set(id, game);
-        sendJson(response, 201, serializeGame(game));
-      } catch (error) {
-        const status = error instanceof SyntaxError ? 400 : 422;
-        sendJson(response, status, { error: error.message });
-      }
-      return;
-    }
-
-    const actionMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/actions$/);
-
-    if (request.method === "POST" && actionMatch) {
-      const game = games.get(actionMatch[1]);
-
-      if (!game) {
-        sendJson(response, 404, { error: "Game not found" });
-        return;
-      }
-
-      try {
-        const body = await readJson(request);
-        executeAction(game, body);
-        sendJson(response, 200, serializeGame(game));
-      } catch (error) {
-        const status = error instanceof SyntaxError ? 400 : 422;
-        sendJson(response, status, { error: error.message });
-      }
-      return;
-    }
-
-    const gameMatch = url.pathname.match(/^\/api\/games\/([^/]+)$/);
-
-    if (request.method === "GET" && gameMatch) {
-      const game = games.get(gameMatch[1]);
-
-      if (!game) {
-        sendJson(response, 404, { error: "Game not found" });
-        return;
-      }
-
-      sendJson(response, 200, serializeGame(game));
-      return;
-    }
-
-    sendJson(response, 404, { error: "Not found" });
   });
+
+  app.get("/api/games/:id", async (request, reply) => {
+    const game = games.get(request.params.id);
+    if (!game) return reply.code(404).send({ error: "Game not found" });
+    return serializeGame(game);
+  });
+
+  app.post("/api/games/:id/actions", async (request, reply) => {
+    const parsed = actionSchema.safeParse(request.body);
+    if (!parsed.success) {
+      return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game action" });
+    }
+
+    const game = games.get(request.params.id);
+    if (!game) return reply.code(404).send({ error: "Game not found" });
+
+    try {
+      return await enqueue(game.id, async () => {
+        executeAction(game, parsed.data);
+        if (database) await persistGame(database.db, game);
+        return serializeGame(game);
+      });
+    } catch (error) {
+      return reply.code(422).send({ error: error.message });
+    }
+  });
+
+  app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found" }));
+  app.setErrorHandler((error, _request, reply) => {
+    const status = error.statusCode === 413 ? 413 : 500;
+    reply.code(status).send({ error: status === 413 ? "Request body is too large" : "Internal server error" });
+  });
+
+  return app;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
@@ -422,8 +507,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     throw new RangeError("PORT must be a valid TCP port");
   }
 
-  const server = createApp();
-  server.listen(port, "0.0.0.0", () => {
-    process.stdout.write(`Mao listening on 0.0.0.0:${port}\\n`);
-  });
+  const server = await createApp();
+  await server.listen({ port, host: "0.0.0.0" });
+  process.stdout.write(`Mao listening on 0.0.0.0:${port}\\n`);
 }

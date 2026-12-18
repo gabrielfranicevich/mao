@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { takeAvailableCard } from "./deck.ts";
+import { returnCard, takeAvailableCard } from "./deck.ts";
 import { assertActiveGame, getPlayer } from "./actions.ts";
+import { drawIntoHand } from "./hands.ts";
 import type { GameState, PenaltyProposal } from "./game.ts";
 
 function assertNoPendingProposal(game: GameState): void {

@@ -616,8 +616,10 @@ export async function createApp(options = {}) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game action" });
     }
 
-    const game = games.get(request.params.id);
+    let game = games.get(request.params.id);
+    if (database) game = await loadGame(database.pool, request.params.id);
     if (!game) return reply.code(404).send({ error: "Game not found" });
+    games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);

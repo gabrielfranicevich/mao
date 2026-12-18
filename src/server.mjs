@@ -1,17 +1,17 @@
 import Fastify from "fastify";
 import { z } from "zod";
-import { initializeDatabase, loadGame, loadGames, persistGame, updateGameTransaction } from "./persistence/database.ts";
-import { RoomService } from "./server/room-service.ts";
+import { initializeDatabase, loadGame, loadGames, persistGame, updateGameTransaction } from "./database/database.ts";
+import { RoomService } from "./services/rooms/room-service.ts";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, extname, resolve, sep } from "node:path";
 import { readFile } from "node:fs/promises";
-import { createGame } from "./domain/game.ts";
-import { drawCardForPlayer, playCard } from "./domain/actions.ts";
-import { proposePenalty, votePenaltyProposal } from "./domain/penalties.ts";
-import { proposeCardReturn, voteCardReturnProposal } from "./domain/returns.ts";
-import { finishGame } from "./domain/lifecycle.ts";
-import { createRealtimeServer } from "./server/realtime.mjs";
+import { createGame } from "./services/game/game.ts";
+import { drawCardForPlayer, playCard } from "./services/game/actions.ts";
+import { proposePenalty, votePenaltyProposal } from "./services/game/penalties.ts";
+import { proposeCardReturn, voteCardReturnProposal } from "./services/game/returns.ts";
+import { finishGame } from "./services/game/lifecycle.ts";
+import { createRealtimeServer } from "./routes/realtime/realtime.mjs";
 
 const games = new Map();
 const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");

@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { createApp } from "../../src/server.mjs";
+
+process.env.NODE_ENV = "production";
+delete process.env.MAO_ENABLE_DIRECT_GAMES;
+
+const server = await createApp();
+await server.listen({ port: 0, host: "127.0.0.1" });
+const address = server.server.address();
+
+if (!address || typeof address === "string") {
+  throw new Error("Test server did not bind to a TCP port");
+}
+
+const baseUrl = "http://127.0.0.1:" + address.port;
+
+after(async () => {
+  await server.close();
+});
+
+test("disables direct game creation in production", async () => {
+  const response = await fetch(baseUrl + "/api/games", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
+      config: { deckMode: "random" }
+    })
+  });
+
+  assert.equal(response.status, 404);
+});
+
+test("serves the plain room interface without exposing the development form", async () => {
+  const response = await fetch(baseUrl);
+  const body = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(body, /id="room-create-form"/);
+  assert.match(body, /<section hidden>/);
+  assert.doesNotMatch(body, /<style|\.css/);
+});

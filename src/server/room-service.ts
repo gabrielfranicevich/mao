@@ -174,6 +174,14 @@ export class RoomService {
     return { ...room, status: "active" };
   }
 
+  async getGameId(roomId) {
+    if (this.database) {
+      const result = await this.database.pool.query("SELECT id FROM games WHERE room_id = $1", [roomId]);
+      return result.rows[0]?.id ?? null;
+    }
+    return [...this.rooms.values()].find((room) => room.id === roomId)?.gameId ?? null;
+  }
+
   async findRoomForGame(gameId) {
     if (this.database) {
       const result = await this.database.pool.query("SELECT room_id FROM games WHERE id = $1", [gameId]);

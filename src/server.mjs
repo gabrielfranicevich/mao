@@ -51,7 +51,7 @@ const page = `<!doctype html>
         <h2>Sala</h2>
         <p>Todavía no estás en una sala.</p>
       </section>
-      <section>
+      <section hidden>
         <h2>Partida directa (modo de desarrollo)</h2>
         <form id="game-form">
           <label for="players">Jugadores (uno por línea)</label>

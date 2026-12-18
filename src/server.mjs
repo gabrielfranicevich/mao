@@ -619,6 +619,7 @@ export async function createApp(options = {}) {
   });
 
   app.post("/api/games", async (request, reply) => {
+    if (process.env.NODE_ENV === "production") return reply.code(404).send({ error: "Direct game creation is disabled" });
     const parsed = gameSetupSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game setup" });
@@ -644,6 +645,7 @@ export async function createApp(options = {}) {
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
+    if (!roomId && process.env.NODE_ENV === "production") return reply.code(404).send({ error: "Game not found" });
     let viewerId = null;
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);

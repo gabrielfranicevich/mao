@@ -33,7 +33,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
   return (
     <section aria-labelledby="proposals-heading">
       {actionMode === "penalty" && targetPlayer && (
-        <section aria-label="Formulario de penalización">
+        <section data-player-context aria-label="Formulario de penalización">
           <h3>Penalizar a {targetPlayer.name}</h3>
           <form onSubmit={proposePenalty}>
             <label>
@@ -50,7 +50,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
         </section>
       )}
       {actionMode === "card-return" && targetPlayer && (
-        <section aria-label="Formulario de apiadarse">
+        <section data-player-context aria-label="Formulario de apiadarse">
           <h3>Apiadarse de {targetPlayer.name}</h3>
           <form onSubmit={proposeReturn}>
             <label>

@@ -110,7 +110,7 @@ export function GameTable({ game, room, player, presence, onAction }) {
           setContextualAction(null);
         }}
       />
-      {selectedPlayerId && game.players.some((candidate) => candidate.id === selectedPlayerId) && (
+      {game.status === "active" && selectedPlayerId && game.players.some((candidate) => candidate.id === selectedPlayerId) && (
         <section data-player-context aria-label="Acciones del jugador seleccionado">
           <h2>Acciones para {game.players.find((candidate) => candidate.id === selectedPlayerId).name}</h2>
           {getContextualPlayerActions(

@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { dirname, resolve } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createGame } from "./domain/game.ts";
-import { playCard } from "./domain/actions.ts";
+import { drawCardForPlayer, playCard } from "./domain/actions.ts";
 import { proposePenalty, votePenaltyProposal } from "./domain/penalties.ts";
 import { proposeCardReturn, voteCardReturnProposal } from "./domain/returns.ts";
 import { finishGame } from "./domain/lifecycle.ts";
@@ -125,6 +125,7 @@ const roomStartResponseSchema = z.object({
 });
 
 const actionSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("draw-card"), playerId: z.string().min(1) }).strict(),
   z.object({ type: z.literal("play-card"), playerId: z.string().min(1), card: cardSchema }).strict(),
   z.object({ type: z.literal("propose-penalty"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), count: z.number().int().positive(), recoverPlayedCard: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("vote-penalty"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
@@ -153,6 +154,9 @@ function serializeGame(game, viewerId = null) {
 
 function executeAction(game, body) {
   switch (body.type) {
+    case "draw-card":
+      drawCardForPlayer(game, body.playerId);
+      break;
     case "play-card":
       playCard(game, body.playerId, body.card);
       break;

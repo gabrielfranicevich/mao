@@ -9,6 +9,7 @@ function publicGameState(game) {
     id: game.id,
     status: game.status,
     config: game.config,
+    deckSize: game.deck.mode === "random" ? null : game.deck.available.length,
     tableCard: game.tableCard,
     tableHistory: game.tableHistory,
     tableCardPlayerId: game.tableCardPlayerId,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/domain/game.ts";
-import { playCard } from "../../src/domain/actions.ts";
+import { drawCardForPlayer, playCard } from "../../src/domain/actions.ts";
 import { availableCardCount } from "../../src/domain/deck.ts";
 
 function makeGame() {
@@ -12,6 +12,23 @@ function makeGame() {
     random: () => 0
   });
 }
+
+test("draws one card into the requesting player hand", () => {
+  const game = makeGame();
+  const initialDeckSize = availableCardCount(game.deck);
+  const card = drawCardForPlayer(game, "p1");
+
+  assert.ok(game.players[0]!.hand.some((held) => held.suit === card.suit && held.value === card.value));
+  assert.equal(game.players[0]!.hand.length, 3);
+  assert.equal(availableCardCount(game.deck), initialDeckSize - 1);
+});
+
+test("rejects drawing for unknown players and after the game has ended", () => {
+  const game = makeGame();
+  assert.throws(() => drawCardForPlayer(game, "missing"), /does not belong/);
+  game.status = "finished";
+  assert.throws(() => drawCardForPlayer(game, "p1"), /not active/);
+});
 
 test("allows any player to play a card from their hand", () => {
   const game = makeGame();

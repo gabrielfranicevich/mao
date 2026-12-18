@@ -361,6 +361,7 @@ test("synchronizes public and private game state over authenticated room sockets
     assert.equal(hostState.public.id, game.id);
     assert.equal(hostState.private.playerId, host.player.id);
     assert.equal(hostState.private.hand.length, 2);
+    assert.equal(hostState.public.deckSize, 44);
     assert.ok(hostState.public.players.every((player) => !("hand" in player)));
 
     const presencePromise = nextSocketEvent(hostSocket, "room:presence");
@@ -385,7 +386,20 @@ test("synchronizes public and private game state over authenticated room sockets
     const hostUpdate = await hostUpdatePromise;
     assert.equal(hostUpdate.public.players.find((player) => player.id === guest.player.id).handCount, 1);
     assert.equal(hostUpdate.public.tableCardPlayerId, guest.player.id);
+    assert.equal(hostUpdate.public.deckSize, 45);
     assert.deepEqual(hostUpdate.private.hand, hostState.private.hand);
+
+    const hostDrawStatePromise = nextSocketEvent(hostSocket, "game:state");
+    const guestDrawStatePromise = nextSocketEvent(guestSocket, "game:state");
+    const drawResult = await hostSocket.emitWithAck("game:action", {
+      type: "draw-card",
+      playerId: host.player.id
+    });
+    assert.deepEqual(drawResult, { ok: true });
+    const [hostDrawState, guestDrawState] = await Promise.all([hostDrawStatePromise, guestDrawStatePromise]);
+    assert.equal(hostDrawState.private.hand.length, 3);
+    assert.equal(guestDrawState.private.hand.length, 1);
+    assert.equal(guestDrawState.public.deckSize, 44);
 
     const forbidden = await hostSocket.emitWithAck("game:action", {
       type: "play-card",
@@ -426,7 +440,7 @@ test("synchronizes public and private game state over authenticated room sockets
     });
     assert.equal(finalResponse.status, 200);
     const finalState = await finalResponse.json();
-    assert.deepEqual(finalState.players.map((player) => player.handCount), [1, 0]);
+    assert.deepEqual(finalState.players.map((player) => player.handCount), [2, 0]);
     assert.equal(finalState.tableHistory.length, 4);
   } finally {
     hostSocket.disconnect();

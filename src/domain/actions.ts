@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Card } from "./cards.ts";
 import { returnCard, type Deck } from "./deck.ts";
-import { removeFromHand } from "./hands.ts";
+import { drawIntoHand, removeFromHand } from "./hands.ts";
 import type { GameState } from "./game.ts";
 
 export function playCard(game: GameState, playerId: string, card: Card): Card {
@@ -20,6 +20,14 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   game.lastPlayedPlayIds[playerId] = playId;
 
   return played;
+}
+
+export function drawCardForPlayer(game: GameState, playerId: string): Card {
+  assertActiveGame(game);
+  const player = game.players.find((candidate) => candidate.id === playerId);
+  if (!player) throw new RangeError("Player does not belong to this game");
+  drawIntoHand(game.deck, player);
+  return player.hand[player.hand.length - 1]!;
 }
 
 export function assertActiveGame(game: GameState): void {

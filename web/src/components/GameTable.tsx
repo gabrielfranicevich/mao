@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { cardLabel } from "../api";
+import { getContextualPlayerActions } from "../player-actions";
 import { PlayingCard } from "./Card";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
@@ -112,13 +113,19 @@ export function GameTable({ game, room, player, presence, onAction }) {
       {selectedPlayerId && game.players.some((candidate) => candidate.id === selectedPlayerId) && (
         <section data-player-context aria-label="Acciones del jugador seleccionado">
           <h2>Acciones para {game.players.find((candidate) => candidate.id === selectedPlayerId).name}</h2>
-          {selectedPlayerId !== player.id && (
-            <>
-              <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>
-              {game.players.find((candidate) => candidate.id === selectedPlayerId).handCount > game.config.initialHandSize * 2 && (
-                <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>
-              )}
-            </>
+          {getContextualPlayerActions(
+            game.players.find((candidate) => candidate.id === selectedPlayerId),
+            player.id,
+            game.config.initialHandSize
+          ).includes("penalty") && (
+            <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>
+          )}
+          {getContextualPlayerActions(
+            game.players.find((candidate) => candidate.id === selectedPlayerId),
+            player.id,
+            game.config.initialHandSize
+          ).includes("card-return") && (
+            <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>
           )}
           <button type="button" onClick={() => {
             setSelectedPlayerId(null);

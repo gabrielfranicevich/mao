@@ -4,13 +4,10 @@ import { request, gameFromHttp, gameFromSnapshot } from "./services/api";
 import { Home } from "./components/rooms/Home";
 import { Lobby } from "./components/rooms/Lobby";
 import { GameTable } from "./components/game/GameTable";
-
-const TOKEN_KEY = "mao-session-token";
-const ROOM_KEY = "mao-room-id";
+import { useGuestSession } from "./hooks/rooms/useGuestSession";
 
 export function App() {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY));
-  const [roomId, setRoomId] = useState(() => localStorage.getItem(ROOM_KEY));
+  const { token, roomId, saveSession, clearSession } = useGuestSession();
   const [room, setRoom] = useState(null);
   const [player, setPlayer] = useState(null);
   const [game, setGame] = useState(null);
@@ -44,29 +41,23 @@ export function App() {
   }, [disconnect]);
 
   const saveGuestSession = useCallback((result) => {
-    localStorage.setItem(TOKEN_KEY, result.token);
-    localStorage.setItem(ROOM_KEY, result.room.id);
-    setToken(result.token);
-    setRoomId(result.room.id);
+    saveSession(result.token, result.room.id);
     setRoom(result.room);
     setPlayer(result.player);
     setGame(null);
     setPresence([]);
     connect(result.token, result.room.id, result.player);
-  }, [connect]);
+  }, [connect, saveSession]);
 
   const leaveRoom = useCallback(() => {
     disconnect();
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(ROOM_KEY);
-    setToken(null);
-    setRoomId(null);
+    clearSession();
     setRoom(null);
     setPlayer(null);
     setGame(null);
     setPresence([]);
     setMessage("");
-  }, [disconnect]);
+  }, [clearSession, disconnect]);
 
   const refreshRoom = useCallback(async () => {
     if (!token || !roomId) return;

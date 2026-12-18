@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
+import { Script } from "node:vm";
 
 const server = createApp();
 
@@ -144,4 +145,14 @@ test("rejects invalid game setup and unknown routes", async () => {
 
   const missing = await fetch(`${baseUrl}/unknown`);
   assert.equal(missing.status, 404);
+});
+
+test("serves syntactically valid browser JavaScript", async () => {
+  const response = await fetch(baseUrl);
+  const body = await response.text();
+  const script = body.match(/<script type="module">([\\s\\S]*?)<\\/script>/)?.[1];
+
+  assert.ok(script);
+  assert.doesNotThrow(() => new Script(script));
+  assert.match(script, /percentage\\.value = ""/);
 });

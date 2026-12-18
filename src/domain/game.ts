@@ -26,6 +26,7 @@ export interface GameState {
   tableCard: Card;
   tableHistory: { card: Card; playerId: string | null; playId: string | null }[];
   tableCardPlayerId: string | null;
+  lastPlayedPlayIds: Record<string, string>;
   readonly config: {
     readonly deckMode: DeckMode;
     readonly initialHandSize: number;

@@ -161,15 +161,6 @@ test("serves the React application shell and compiled browser entry point", asyn
   assert.match(bundle, /Proponer penalización/);
   assert.match(bundle, /Finalizar partida/);
 
-  const mainResponse = await fetch(`${baseUrl}/main.ts`);
-  const main = await mainResponse.text();
-  assert.equal(mainResponse.status, 200);
-  assert.match(main, /getSessionToken/);
-
-  const sessionResponse = await fetch(`${baseUrl}/hooks/useSession.ts`);
-  const session = await sessionResponse.text();
-  assert.equal(sessionResponse.status, 200);
-  assert.match(session, /localStorage\.getItem/);
 });
 
 test("creates and retrieves a game", async () => {

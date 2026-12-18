@@ -172,7 +172,12 @@ export function createRealtimeServer(server, dependencies) {
         else currentConnections.delete(player.id);
         if (currentConnections.size === 0) connections.delete(roomId);
       }
-      if (!shuttingDown) await emitPresence(roomId);
+      if (shuttingDown) return;
+      try {
+        await emitPresence(roomId);
+      } catch (error) {
+        if (!shuttingDown) throw error;
+      }
     });
   });
 

@@ -14,7 +14,7 @@ import { finishGame } from "../../services/game/lifecycle.ts";
 import { createRealtimeServer } from "../realtime/realtime.mjs";
 
 const games = new Map();
-const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 
 const cardSchema = z.object({

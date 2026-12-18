@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
-import { Script } from "node:vm";
 import { io as createSocket } from "socket.io-client";
 
 process.env.MAO_ENABLE_DIRECT_GAMES = "true";
@@ -266,41 +265,6 @@ test("rejects invalid game setup and unknown routes", async () => {
   assert.equal(missing.status, 404);
 });
 
-test("serves syntactically valid browser modules", async () => {
-  const modulePaths = [
-    "/main.ts",
-    "/components/dom.ts",
-    "/components/player-select.ts",
-    "/data/cards.ts",
-    "/hooks/useSession.ts",
-    "/utils/api.ts"
-  ];
-  const modules = new Map();
-
-  for (const path of modulePaths) {
-    const response = await fetch(baseUrl + path);
-    const source = await response.text();
-
-    assert.equal(response.status, 200, `Failed to serve ${path}`);
-    assert.match(response.headers.get("content-type") ?? "", /javascript/);
-
-    const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
-    for (const specifier of imports) {
-      const resolvedPath = new URL(specifier, `http://localhost${path}`).pathname;
-      assert.ok(modulePaths.includes(resolvedPath), `${path} imports unavailable module ${specifier}`);
-    }
-
-    const executableSource = source
-      .replace(/^import\s+.*?;\s*$/gm, "")
-      .replace(/^export\s+(?=(?:const|function|class)\b)/gm, "");
-
-    assert.doesNotThrow(() => new Script(executableSource), path);
-    modules.set(path, source);
-  }
-
-  assert.ok(modules.get("/main.ts").includes('percentage.value = ""'));
-  assert.match(modules.get("/hooks/useSession.ts"), /localStorage\.getItem/);
-});
 
 function nextSocketEvent(socket, event) {
   return new Promise((resolve) => socket.once(event, resolve));

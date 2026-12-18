@@ -80,7 +80,19 @@ export async function initializeDatabase(connectionString) {
     max: 10,
     ssl: process.env.PGSSLMODE === "disable" ? false : { rejectUnauthorized: false }
   });
-  await pool.query(migration);
+  const migrationClient = await pool.connect();
+  let migrationLocked = false;
+  try {
+    await migrationClient.query("SELECT pg_advisory_lock(1380012868, 1)");
+    migrationLocked = true;
+    await migrationClient.query(migration);
+  } finally {
+    try {
+      if (migrationLocked) await migrationClient.query("SELECT pg_advisory_unlock(1380012868, 1)");
+    } finally {
+      migrationClient.release();
+    }
+  }
   const db = drizzle(pool, { schema });
   return { db, pool };
 }

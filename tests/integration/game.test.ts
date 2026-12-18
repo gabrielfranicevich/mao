@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DECK_SIZE } from "../../src/domain/cards.ts";
-import { availableCardCount } from "../../src/domain/deck.ts";
-import { createGame, DEFAULT_INITIAL_HAND_SIZE, playerHand } from "../../src/domain/game.ts";
+import { DECK_SIZE } from "../../src/services/game/cards.ts";
+import { availableCardCount } from "../../src/services/game/deck.ts";
+import { createGame, DEFAULT_INITIAL_HAND_SIZE, playerHand } from "../../src/services/game/game.ts";
 
 const players = [
   { id: "p1", name: "Alice" },

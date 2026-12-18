@@ -128,16 +128,14 @@ export function GameTable({ game, room, player, presence, onAction }) {
       )}
       {game.status === "active" && (
         <>
-          <div data-player-context>
-            <ProposalPanel
+          <ProposalPanel
             game={game}
             currentPlayerId={player.id}
             onAction={onAction}
             targetPlayer={game.players.find((candidate) => candidate.id === selectedPlayerId)}
             actionMode={contextualAction}
             onCancel={() => setContextualAction(null)}
-            />
-          </div>
+          />
           <section>
             <h2>Partida</h2>
             <button type="button" onClick={() => {

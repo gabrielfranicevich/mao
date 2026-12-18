@@ -37,6 +37,12 @@ export function createRealtimeServer(server, dependencies) {
   });
   const { roomService } = dependencies;
   const connections = new Map();
+  let shuttingDown = false;
+
+  io.shutdown = () => {
+    shuttingDown = true;
+    io.disconnectSockets(true);
+  };
 
   io.use(async (socket, next) => {
     try {
@@ -166,7 +172,7 @@ export function createRealtimeServer(server, dependencies) {
         else currentConnections.delete(player.id);
         if (currentConnections.size === 0) connections.delete(roomId);
       }
-      await emitPresence(roomId);
+      if (!shuttingDown) await emitPresence(roomId);
     });
   });
 

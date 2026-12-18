@@ -207,7 +207,7 @@ export async function createApp(options = {}) {
   });
   app.io = io;
   app.addHook("onClose", async () => {
-    io.disconnectSockets(true);
+    io.shutdown();
     io.engine.close();
   });
 

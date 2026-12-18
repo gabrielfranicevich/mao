@@ -11,7 +11,7 @@ Online multiplayer Mao using a 48-card Spanish deck.
 
 ## Domain foundation
 
-The first domain milestone provides:
+The domain foundation provides:
 
 - A Spanish deck with four suits and values from 1 through 12.
 - Random draws, where each draw is independent and repeated identities are allowed.
@@ -20,6 +20,8 @@ The first domain milestone provides:
 - Player hands and initial game setup.
 - An initial hand size of five cards by default, configurable per game.
 - An injectable random source for deterministic tests.
+
+The rules milestone adds free card play, mutual penalty approval, optional recovery of the target's most recently played card, unanimous card-return proposals, random selection of returned cards, and manual game termination. Card-return percentages are supplied per proposal; fractional card counts are rounded up.
 
 A game requires at least two players and has no artificial maximum player count. Each player's initial hand is dealt in player-list order. In non-repeating mode, every dealt card is removed from the available pool until returned.
 
@@ -31,7 +33,7 @@ The repository is configured for Render as a Node.js web service:
 - Start command: `pnpm start`
 - Node.js: 22.16.0 or newer.
 
-The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. The root path serves an unstyled game setup page. It can create an in-memory game and display each player's initial hand. `/api/games` creates games, `/api/games/:id` retrieves them, and `/health` plus `/api/health` return a JSON health response.
+The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. The root path serves an unstyled game page. It can create games, play cards, propose and vote on penalties, propose unanimous card returns, and end a game. `POST /api/games` creates a game, `GET /api/games/:id` retrieves it, and `POST /api/games/:id/actions` processes game actions. Game state is currently in memory and is lost when the process restarts.
 
 ## Test structure
 

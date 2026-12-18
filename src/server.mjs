@@ -3,6 +3,10 @@ import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 import { createGame } from "./domain/game.ts";
+import { playCard } from "./domain/actions.ts";
+import { proposePenalty, votePenaltyProposal } from "./domain/penalties.ts";
+import { proposeCardReturn, voteCardReturnProposal } from "./domain/returns.ts";
+import { finishGame } from "./domain/lifecycle.ts";
 
 const games = new Map();
 
@@ -43,36 +47,198 @@ Jugador 2</textarea>
       const form = document.querySelector("#game-form");
       const gameSection = document.querySelector("#game");
       const message = document.querySelector("#message");
+      let currentGame = null;
+
+      function node(tag, content) {
+        const element = document.createElement(tag);
+        if (content !== undefined) element.textContent = content;
+        return element;
+      }
 
       function cardName(card) {
         const suits = { oros: "Oros", copas: "Copas", espadas: "Espadas", bastos: "Bastos" };
         return card.value + " de " + suits[card.suit];
       }
 
+      async function act(action) {
+        if (!currentGame) return;
+        message.textContent = "";
+
+        try {
+          const response = await fetch("/api/games/" + currentGame.id + "/actions", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify(action)
+          });
+          const result = await response.json();
+          if (!response.ok) throw new Error(result.error ?? "La acción no se pudo completar");
+          currentGame = result;
+          renderGame(result);
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      }
+
+      function playerSelect(players, name) {
+        const select = node("select");
+        select.name = name;
+        for (const player of players) {
+          const option = node("option", player.name);
+          option.value = player.id;
+          select.append(option);
+        }
+        return select;
+      }
+
       function renderGame(game) {
+        currentGame = game;
         gameSection.replaceChildren();
-        const heading = document.createElement("h2");
-        heading.textContent = "Partida " + game.id;
-        gameSection.append(heading);
-        const status = document.createElement("p");
-        status.textContent = "Estado: " + game.status + " · Mazo: " + game.config.deckMode;
-        gameSection.append(status);
+
+        const heading = node("h2", "Partida " + game.id);
+        const status = node("p", "Estado: " + game.status + " · Mazo: " + game.config.deckMode);
+        gameSection.append(heading, status);
+
+        const playerHeading = node("h3", "Jugadores y cartas");
+        gameSection.append(playerHeading);
 
         for (const player of game.players) {
-          const section = document.createElement("section");
-          const title = document.createElement("h3");
-          title.textContent = player.name + " (" + player.hand.length + " cartas)";
-          const hand = document.createElement("ul");
+          const section = node("section");
+          section.append(node("h4", player.name + " (" + player.hand.length + " cartas)"));
+          const hand = node("ul");
 
           for (const card of player.hand) {
-            const item = document.createElement("li");
-            item.textContent = cardName(card);
+            const item = node("li");
+            item.append(node("span", cardName(card) + " "));
+            const play = node("button", "Jugar");
+            play.type = "button";
+            play.disabled = game.status !== "active";
+            play.addEventListener("click", () => act({
+              type: "play-card",
+              playerId: player.id,
+              card
+            }));
+            item.append(play);
             hand.append(item);
           }
 
-          section.append(title, hand);
+          section.append(hand);
           gameSection.append(section);
         }
+
+        if (game.status !== "active") return;
+
+        const penaltySection = node("section");
+        penaltySection.append(node("h3", "Proponer penalización"));
+        const penaltyForm = node("form");
+        const penaltyProposer = playerSelect(game.players, "proposerId");
+        const penaltyTarget = playerSelect(game.players, "targetPlayerId");
+        const penaltyCount = node("input");
+        penaltyCount.type = "number";
+        penaltyCount.name = "count";
+        penaltyCount.min = "1";
+        penaltyCount.value = "1";
+        const recoverLabel = node("label", "Recuperar la última carta jugada ");
+        const recover = node("input");
+        recover.type = "checkbox";
+        recover.name = "recoverPlayedCard";
+        recoverLabel.append(recover);
+        penaltyForm.append(
+          node("label", "Propone "), penaltyProposer,
+          node("label", " Penalizado "), penaltyTarget,
+          node("label", " Cantidad "), penaltyCount,
+          recoverLabel,
+          node("button", "Proponer penalización")
+        );
+        penaltyForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          act({
+            type: "propose-penalty",
+            proposerId: penaltyProposer.value,
+            targetPlayerId: penaltyTarget.value,
+            count: Number(penaltyCount.value),
+            recoverPlayedCard: recover.checked
+          });
+        });
+        penaltySection.append(penaltyForm);
+        gameSection.append(penaltySection);
+
+        const returnSection = node("section");
+        returnSection.append(node("h3", "Proponer devolución de cartas"));
+        const returnForm = node("form");
+        const returnProposer = playerSelect(game.players, "proposerId");
+        const returnTarget = playerSelect(game.players, "targetPlayerId");
+        const percentage = node("input");
+        percentage.type = "number";
+        percentage.name = "percentage";
+        percentage.min = "0.01";
+        percentage.max = "100";
+        percentage.step = "any";
+        percentage.value = "25";
+        returnForm.append(
+          node("label", "Propone "), returnProposer,
+          node("label", " Jugador con más de 10 cartas "), returnTarget,
+          node("label", " Porcentaje "), percentage,
+          node("button", "Proponer devolución")
+        );
+        returnForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          act({
+            type: "propose-card-return",
+            proposerId: returnProposer.value,
+            targetPlayerId: returnTarget.value,
+            percentage: Number(percentage.value)
+          });
+        });
+        returnSection.append(returnForm);
+        gameSection.append(returnSection);
+
+        const proposalsSection = node("section");
+        proposalsSection.append(node("h3", "Propuestas"));
+        for (const proposal of game.proposals) {
+          const item = node("section");
+          const target = game.players.find((player) => player.id === proposal.targetPlayerId);
+          const summary = proposal.kind === "penalty"
+            ? "Penalización a " + target.name + ": " + proposal.count + " cartas"
+            : "Devolución a " + target.name + ": " + proposal.percentage + "%";
+          item.append(node("h4", summary + " · " + proposal.status));
+
+          if (proposal.kind === "card-return" && proposal.returnedCount !== undefined) {
+            item.append(node("p", "Cartas devueltas: " + proposal.returnedCount));
+          }
+
+          if (proposal.status === "pending") {
+            const eligible = proposal.kind === "penalty"
+              ? [proposal.proposerId, proposal.targetPlayerId]
+              : game.players.map((player) => player.id);
+
+            for (const voterId of eligible) {
+              if (Object.hasOwn(proposal.votes, voterId)) continue;
+              const voter = game.players.find((player) => player.id === voterId);
+              for (const approve of [true, false]) {
+                const vote = node("button", voter.name + (approve ? ": aprobar" : ": rechazar"));
+                vote.type = "button";
+                vote.addEventListener("click", () => act({
+                  type: proposal.kind === "penalty" ? "vote-penalty" : "vote-card-return",
+                  proposalId: proposal.id,
+                  voterId,
+                  approve
+                }));
+                item.append(vote);
+              }
+            }
+          }
+
+          proposalsSection.append(item);
+        }
+        gameSection.append(proposalsSection);
+
+        const finish = node("button", "Finalizar partida");
+        finish.type = "button";
+        finish.addEventListener("click", () => {
+          const playerId = game.players[0].id;
+          act({ type: "finish", playerId });
+        });
+        gameSection.append(finish);
       }
 
       form.addEventListener("submit", async (event) => {
@@ -100,6 +266,7 @@ Jugador 2</textarea>
           const result = await response.json();
 
           if (!response.ok) throw new Error(result.error ?? "No se pudo crear la partida");
+          currentGame = result;
           renderGame(result);
         } catch (error) {
           message.textContent = error.message;
@@ -131,13 +298,39 @@ function serializeGame(game) {
       id: player.id,
       name: player.name,
       hand: player.hand
-    }))
+    })),
+    proposals: game.proposals
   };
 }
 
 function sendJson(response, status, body) {
   response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
   response.end(JSON.stringify(body));
+}
+
+function executeAction(game, body) {
+  switch (body.type) {
+    case "play-card":
+      playCard(game, body.playerId, body.card);
+      break;
+    case "propose-penalty":
+      proposePenalty(game, body.proposerId, body.targetPlayerId, body.count, body.recoverPlayedCard);
+      break;
+    case "vote-penalty":
+      votePenaltyProposal(game, body.proposalId, body.voterId, body.approve);
+      break;
+    case "propose-card-return":
+      proposeCardReturn(game, body.proposerId, body.targetPlayerId, body.percentage);
+      break;
+    case "vote-card-return":
+      voteCardReturnProposal(game, body.proposalId, body.voterId, body.approve);
+      break;
+    case "finish":
+      finishGame(game, body.playerId);
+      break;
+    default:
+      throw new TypeError("Unknown game action");
+  }
 }
 
 export function createApp() {
@@ -166,6 +359,27 @@ export function createApp() {
         });
         games.set(id, game);
         sendJson(response, 201, serializeGame(game));
+      } catch (error) {
+        const status = error instanceof SyntaxError ? 400 : 422;
+        sendJson(response, status, { error: error.message });
+      }
+      return;
+    }
+
+    const actionMatch = url.pathname.match(/^\/api\/games\/([^/]+)\/actions$/);
+
+    if (request.method === "POST" && actionMatch) {
+      const game = games.get(actionMatch[1]);
+
+      if (!game) {
+        sendJson(response, 404, { error: "Game not found" });
+        return;
+      }
+
+      try {
+        const body = await readJson(request);
+        executeAction(game, body);
+        sendJson(response, 200, serializeGame(game));
       } catch (error) {
         const status = error instanceof SyntaxError ? 400 : 422;
         sendJson(response, status, { error: error.message });

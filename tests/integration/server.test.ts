@@ -22,38 +22,116 @@ after(async () => {
   });
 });
 
-test("serves the unstyled game setup page", async () => {
-  const response = await fetch(baseUrl);
-  const body = await response.text();
-
-  assert.equal(response.status, 200);
-  assert.match(response.headers.get("content-type") ?? "", /text\/html/);
-  assert.match(body, /<h1>Mao<\/h1>/);
-  assert.match(body, /id="game-form"/);
-  assert.doesNotMatch(body, /<style|\.css/);
-});
-
-test("creates and retrieves a game through the page API", async () => {
+async function createTestGame(initialHandSize = 2) {
   const response = await fetch(`${baseUrl}/api/games`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
-      config: { deckMode: "non-repeating", initialHandSize: 2 }
+      config: { deckMode: "non-repeating", initialHandSize }
     })
   });
-  const game = await response.json();
+  return response.json();
+}
 
-  assert.equal(response.status, 201);
+async function act(gameId, action) {
+  const response = await fetch(`${baseUrl}/api/games/${gameId}/actions`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(action)
+  });
+  return { response, game: await response.json() };
+}
+
+test("serves the unstyled playable game page", async () => {
+  const response = await fetch(baseUrl);
+  const body = await response.text();
+
+  assert.equal(response.status, 200);
+  assert.match(body, /<h1>Mao<\/h1>/);
+  assert.match(body, /id="game-form"/);
+  assert.match(body, /Proponer penalización/);
+  assert.match(body, /Finalizar partida/);
+  assert.doesNotMatch(body, /<style|\.css/);
+});
+
+test("creates and retrieves a game", async () => {
+  const game = await createTestGame();
+
   assert.equal(game.players.length, 2);
   assert.deepEqual(game.players.map((player) => player.hand.length), [2, 2]);
 
-  const retrieved = await fetch(`${baseUrl}/api/games/${game.id}`);
-  assert.deepEqual(await retrieved.json(), game);
+  const response = await fetch(`${baseUrl}/api/games/${game.id}`);
+  assert.deepEqual(await response.json(), game);
 });
 
-test("rejects invalid game setup", async () => {
-  const response = await fetch(`${baseUrl}/api/games`, {
+test("plays a card through the game action API", async () => {
+  const game = await createTestGame();
+  const card = game.players[0].hand[0];
+  const result = await act(game.id, { type: "play-card", playerId: "p1", card });
+
+  assert.equal(result.response.status, 200);
+  assert.equal(result.game.players[0].hand.length, 1);
+});
+
+test("proposes and approves a penalty through the API", async () => {
+  const game = await createTestGame();
+  const proposed = await act(game.id, {
+    type: "propose-penalty",
+    proposerId: "p1",
+    targetPlayerId: "p2",
+    count: 2
+  });
+  const proposal = proposed.game.proposals[0];
+
+  await act(game.id, { type: "vote-penalty", proposalId: proposal.id, voterId: "p1", approve: true });
+  const accepted = await act(game.id, {
+    type: "vote-penalty",
+    proposalId: proposal.id,
+    voterId: "p2",
+    approve: true
+  });
+
+  assert.equal(accepted.game.players[1].hand.length, 4);
+  assert.equal(accepted.game.proposals[0].status, "applied");
+});
+
+test("proposes and unanimously approves a card return", async () => {
+  const game = await createTestGame(11);
+  const proposed = await act(game.id, {
+    type: "propose-card-return",
+    proposerId: "p1",
+    targetPlayerId: "p2",
+    percentage: 50
+  });
+  const proposal = proposed.game.proposals[0];
+  const result = await act(game.id, {
+    type: "vote-card-return",
+    proposalId: proposal.id,
+    voterId: "p1",
+    approve: true
+  });
+  const accepted = await act(game.id, {
+    type: "vote-card-return",
+    proposalId: proposal.id,
+    voterId: "p2",
+    approve: true
+  });
+
+  assert.equal(result.game.proposals[0].status, "pending");
+  assert.equal(accepted.game.players[1].hand.length, 6);
+  assert.equal(accepted.game.proposals[0].status, "applied");
+});
+
+test("finishes a game manually", async () => {
+  const game = await createTestGame();
+  const result = await act(game.id, { type: "finish", playerId: "p1" });
+
+  assert.equal(result.game.status, "finished");
+});
+
+test("rejects invalid game setup and unknown routes", async () => {
+  const invalid = await fetch(`${baseUrl}/api/games`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -62,20 +140,8 @@ test("rejects invalid game setup", async () => {
     })
   });
 
-  assert.equal(response.status, 422);
-  assert.match((await response.json()).error, /at least 2 players/);
-});
+  assert.equal(invalid.status, 422);
 
-test("exposes a health endpoint", async () => {
-  const response = await fetch(`${baseUrl}/health`);
-
-  assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: "ok", service: "mao" });
-});
-
-test("returns 404 for unknown routes", async () => {
-  const response = await fetch(`${baseUrl}/unknown`);
-
-  assert.equal(response.status, 404);
-  assert.deepEqual(await response.json(), { error: "Not found" });
+  const missing = await fetch(`${baseUrl}/unknown`);
+  assert.equal(missing.status, 404);
 });

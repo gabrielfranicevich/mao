@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
 import { drawCardForPlayer, playCard } from "../../src/services/game/actions.ts";
-import { availableCardCount } from "../../src/services/game/deck.ts";
+import { availableCardCount } from "../../src/services/cards/deck.ts";
 
 function makeGame() {
   return createGame({

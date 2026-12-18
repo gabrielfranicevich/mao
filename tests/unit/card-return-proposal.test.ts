@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
-import { drawIntoHand } from "../../src/services/game/hands.ts";
+import { drawIntoHand } from "../../src/services/cards/hands.ts";
 import { proposeCardReturn } from "../../src/services/game/returns.ts";
 
 function makeGame(initialHandSize = 5, targetHandSize = 11) {

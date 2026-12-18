@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
-import { drawIntoHand } from "../../src/services/game/hands.ts";
-import { availableCardCount } from "../../src/services/game/deck.ts";
+import { drawIntoHand } from "../../src/services/cards/hands.ts";
+import { availableCardCount } from "../../src/services/cards/deck.ts";
 import {
   proposeCardReturn,
   voteCardReturnProposal,

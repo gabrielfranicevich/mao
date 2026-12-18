@@ -29,7 +29,7 @@ A game requires at least two players and has no artificial maximum player count.
 
 The repository is configured for Render as a Node.js web service:
 
-- Build command: `pnpm install --no-frozen-lockfile && pnpm build`
+- Build command: `pnpm install --frozen-lockfile && pnpm build`
 - Start command: `pnpm start`
 - Node.js: 22.16.0 or newer.
 

@@ -3,7 +3,7 @@ services:
     name: mao
     runtime: node
     plan: free
-    buildCommand: pnpm install --no-frozen-lockfile && pnpm build
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     envVars:
       - key: NODE_VERSION

@@ -1,5 +1,5 @@
 import type { Card } from "./cards.ts";
-import { createDeck, type Deck } from "./deck.ts";
+import { createDeck, drawCard, type Deck } from "./deck.ts";
 import { drawIntoHand } from "./hands.ts";
 import { createPlayer, type Player, type PlayerIdentity, type DeckMode } from "./models.ts";
 import { defaultRandomSource, type RandomSource } from "./random.ts";
@@ -23,6 +23,7 @@ export interface GameState {
   readonly id: string;
   readonly players: Player[];
   readonly deck: Deck;
+  tableCard: Card;
   readonly config: {
     readonly deckMode: DeckMode;
     readonly initialHandSize: number;
@@ -88,6 +89,7 @@ export function createGame(setup: GameSetup): GameState {
 
   const deckMode = setup.config.deckMode;
   const deck = createDeck(deckMode, setup.random ?? defaultRandomSource);
+  const tableCard = drawCard(deck);
 
   for (const player of players) {
     drawIntoHand(deck, player, initialHandSize);
@@ -97,6 +99,7 @@ export function createGame(setup: GameSetup): GameState {
     id,
     players,
     deck,
+    tableCard,
     config: {
       deckMode,
       initialHandSize

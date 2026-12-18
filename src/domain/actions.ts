@@ -10,7 +10,8 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   if (!player) throw new RangeError("Player does not belong to this game");
 
   const played = removeFromHand(player, card);
-  returnCard(game.deck, played);
+  returnCard(game.deck, game.tableCard);
+  game.tableCard = played;
   game.lastPlayedCards[playerId] = played;
 
   return played;

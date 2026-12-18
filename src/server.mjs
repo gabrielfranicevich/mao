@@ -98,6 +98,11 @@ Jugador 2</textarea>
         const status = node("p", "Estado: " + game.status + " · Mazo: " + game.config.deckMode);
         gameSection.append(heading, status);
 
+        const tableSection = node("section");
+        tableSection.append(node("h3", "Mesa"));
+        tableSection.append(node("p", "Carta actual: " + cardName(game.tableCard)));
+        gameSection.append(tableSection);
+
         const playerHeading = node("h3", "Jugadores y cartas");
         gameSection.append(playerHeading);
 
@@ -298,6 +303,7 @@ function serializeGame(game) {
     id: game.id,
     status: game.status,
     config: game.config,
+    tableCard: game.tableCard,
     players: game.players.map((player) => ({
       id: player.id,
       name: player.name,

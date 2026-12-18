@@ -8,8 +8,8 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createGame } from "../../services/game/game.ts";
 import { drawCardForPlayer, playCard } from "../../services/game/actions.ts";
-import { proposePenalty, votePenaltyProposal } from "../../services/game/penalties.ts";
-import { proposeCardReturn, voteCardReturnProposal } from "../../services/game/returns.ts";
+import { proposePenalty, votePenaltyProposal } from "../../services/penalties/penalties.ts";
+import { proposeCardReturn, voteCardReturnProposal } from "../../services/mercy/mercy.ts";
 import { finishGame } from "../../services/game/lifecycle.ts";
 import { createRealtimeServer } from "../realtime/realtime.mjs";
 

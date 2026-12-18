@@ -8,7 +8,7 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "build": "node --check src/server.mjs && node --experimental-strip-types --check src/domain/cards.ts && node --experimental-strip-types --check src/domain/models.ts && node --experimental-strip-types --check src/domain/random.ts && node --experimental-strip-types --check src/domain/deck.ts",
+    "build": "node --check src/server.mjs && node --experimental-strip-types --check src/domain/cards.ts && node --experimental-strip-types --check src/domain/models.ts && node --experimental-strip-types --check src/domain/random.ts && node --experimental-strip-types --check src/domain/deck.ts && node --experimental-strip-types --check src/domain/hands.ts",
     "start": "node src/server.mjs",
     "test": "node --experimental-strip-types --test tests/unit/*.test.ts tests/integration/*.test.ts"
   }

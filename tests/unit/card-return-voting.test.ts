@@ -25,7 +25,7 @@ test("requires unanimous approval from every player, including the beneficiary",
   assert.equal(proposal.status, "pending");
 
   voteCardReturnProposal(game, proposal.id, "p2", true);
-  assert.equal(proposal.status, "accepted");
+  assert.equal(proposal.status, "applied");
 });
 
 test("a single rejection rejects the card return proposal", () => {

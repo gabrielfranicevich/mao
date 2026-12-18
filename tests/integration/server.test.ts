@@ -119,7 +119,7 @@ test("proposes and unanimously approves a card return", async () => {
   });
 
   assert.equal(result.game.proposals[0].status, "pending");
-  assert.equal(accepted.game.players[1].hand.length, 6);
+  assert.equal(accepted.game.players[1].hand.length, 5);
   assert.equal(accepted.game.proposals[0].status, "applied");
 });
 

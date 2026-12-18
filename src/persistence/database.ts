@@ -77,15 +77,17 @@ export async function initializeDatabase(connectionString) {
   return { db, pool };
 }
 
-export async function persistGame(db, game) {
+export async function persistGame(db, game, roomId = null) {
   await db.insert(games).values({
     id: game.id,
+    ...(roomId ? { roomId } : {}),
     status: game.status,
     state: serializeState(game),
     updatedAt: new Date()
   }).onConflictDoUpdate({
     target: games.id,
     set: {
+      ...(roomId ? { roomId } : {}),
       status: game.status,
       state: serializeState(game),
       updatedAt: new Date()
@@ -96,4 +98,34 @@ export async function persistGame(db, game) {
 export async function loadGames(db) {
   const rows = await db.select({ state: games.state }).from(games);
   return rows.map(({ state }) => hydrateState(state));
+}
+
+export async function loadGame(pool, gameId) {
+  const result = await pool.query("SELECT state FROM games WHERE id = $1", [gameId]);
+  return result.rows[0] ? hydrateState(result.rows[0].state) : null;
+}
+
+export async function updateGameTransaction(pool, gameId, operation) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      "SELECT state FROM games WHERE id = $1 FOR UPDATE",
+      [gameId]
+    );
+    if (!result.rows[0]) throw new RangeError("Game not found");
+    const game = hydrateState(result.rows[0].state);
+    operation(game);
+    await client.query(
+      "UPDATE games SET status = $2, state = $3::jsonb, updated_at = now() WHERE id = $1",
+      [gameId, game.status, JSON.stringify(serializeState(game))]
+    );
+    await client.query("COMMIT");
+    return game;
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }

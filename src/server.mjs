@@ -1,6 +1,6 @@
 import Fastify from "fastify";
 import { z } from "zod";
-import { initializeDatabase, loadGames, persistGame } from "./persistence/database.ts";
+import { initializeDatabase, loadGame, loadGames, persistGame, updateGameTransaction } from "./persistence/database.ts";
 import { RoomService } from "./server/room-service.ts";
 import { randomUUID } from "node:crypto";
 import { pathToFileURL } from "node:url";
@@ -548,7 +548,9 @@ export async function createApp(options = {}) {
       return reply.code(403).send({ error: "Player does not belong to this room" });
     }
     const gameId = await roomService.getGameId(room.id);
-    return { room, game: gameId ? serializeGame(games.get(gameId)) : null };
+    const game = gameId ? (database ? await loadGame(database.pool, gameId) : games.get(gameId)) : null;
+    if (game) games.set(game.id, game);
+    return { room, game: game ? serializeGame(game) : null };
   });
 
   app.post("/api/rooms/:id/start", async (request, reply) => {
@@ -564,8 +566,8 @@ export async function createApp(options = {}) {
         config: activeRoom.config
       });
       games.set(game.id, game);
-      if (database) await persistGame(database.db, game);
-      await roomService.attachGame(room.id, game.id);
+      if (database) await persistGame(database.db, game, room.id);
+      else await roomService.attachGame(room.id, game.id);
       return reply.code(201).send({ room: activeRoom, game: serializeGame(game) });
     } catch (error) {
       return reply.code(409).send({ error: error.message });
@@ -593,8 +595,10 @@ export async function createApp(options = {}) {
   });
 
   app.get("/api/games/:id", async (request, reply) => {
-    const game = games.get(request.params.id);
+    let game = games.get(request.params.id);
+    if (database) game = await loadGame(database.pool, request.params.id);
     if (!game) return reply.code(404).send({ error: "Game not found" });
+    games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);
@@ -627,8 +631,14 @@ export async function createApp(options = {}) {
 
     try {
       return await enqueue(game.id, async () => {
-        executeAction(game, parsed.data);
-        if (database) await persistGame(database.db, game);
+        if (database) {
+          game = await updateGameTransaction(database.pool, game.id, (current) => {
+            executeAction(current, parsed.data);
+          });
+          games.set(game.id, game);
+        } else {
+          executeAction(game, parsed.data);
+        }
         return serializeGame(game);
       });
     } catch (error) {

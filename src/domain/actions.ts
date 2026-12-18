@@ -26,8 +26,9 @@ export function drawCardForPlayer(game: GameState, playerId: string, count = 1):
   assertActiveGame(game);
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new RangeError("Player does not belong to this game");
-  drawIntoHand(game.deck, player);
-  return player.hand[player.hand.length - 1]!;
+  const previousHandSize = player.hand.length;
+  drawIntoHand(game.deck, player, count);
+  return player.hand.slice(previousHandSize);
 }
 
 export function assertActiveGame(game: GameState): void {

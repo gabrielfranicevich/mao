@@ -151,6 +151,7 @@ test("serves the unstyled playable game page", async () => {
   assert.match(body, /<h1>Mao<\/h1>/);
   assert.match(body, /id="room-create-form"/);
   assert.match(body, /id="room-join-form"/);
+  assert.match(body, /localStorage.getItem/);
   assert.match(body, /id="game-form"/);
   assert.match(body, /Carta actual/);
   assert.match(body, /Proponer penalización/);

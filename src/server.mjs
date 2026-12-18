@@ -547,12 +547,7 @@ export async function createApp(options = {}) {
     });
   }
 
-  app.get("/", async (_request, reply) => {
-    const content = process.env.NODE_ENV === "production"
-      ? page.replace("<section>\\n        <h2>Partida directa (modo de desarrollo)</h2>", "<section hidden>\\n        <h2>Partida directa (modo de desarrollo)</h2>")
-      : page;
-    return reply.type("text/html; charset=utf-8").send(content);
-  });
+  app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(page));
 
   app.get("/health", async () => ({ status: "ok", service: "mao" }));
   app.get("/api/health", async () => ({

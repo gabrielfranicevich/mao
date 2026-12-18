@@ -28,8 +28,8 @@ impl Card {
   pub const MAX_VALUE: u8 = 12;
   pub const COUNT: usize = 48;
 
-  pub const fn new(suit: Suit, value: u8) -> Option<Self> {
-    if value >= Self::MIN_VALUE && value <= Self::MAX_VALUE {
+  pub fn new(suit: Suit, value: u8) -> Option<Self> {
+    if (Self::MIN_VALUE..=Self::MAX_VALUE).contains(&value) {
       Some(Self { suit, value })
     } else {
       None

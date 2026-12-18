@@ -22,7 +22,7 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   return played;
 }
 
-export function drawCardForPlayer(game: GameState, playerId: string): Card {
+export function drawCardForPlayer(game: GameState, playerId: string, count = 1): Card[] {
   assertActiveGame(game);
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new RangeError("Player does not belong to this game");

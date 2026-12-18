@@ -23,6 +23,18 @@ test("draws one card into the requesting player hand", () => {
   assert.equal(availableCardCount(game.deck), initialDeckSize - 1);
 });
 
+test("draws the configured hand count when requested", () => {
+  const game = makeGame();
+  game.players[0]!.hand.length = 0;
+  const initialDeckSize = availableCardCount(game.deck);
+
+  const cards = drawCardForPlayer(game, "p1", game.config.initialHandSize);
+
+  assert.equal(cards.length, 2);
+  assert.equal(game.players[0]!.hand.length, 2);
+  assert.equal(availableCardCount(game.deck), initialDeckSize - 2);
+});
+
 test("rejects drawing for unknown players and after the game has ended", () => {
   const game = makeGame();
   assert.throws(() => drawCardForPlayer(game, "missing"), /does not belong/);

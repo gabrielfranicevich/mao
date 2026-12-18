@@ -56,7 +56,7 @@ export function GameTable({ game, room, player, presence, onAction }) {
         <button
           type="button"
           disabled={game.status !== "active"}
-          onClick={() => onAction({ type: "draw-card", playerId: player.id })}
+          onClick={() => onAction({\n            type: "draw-card",\n            playerId: player.id,\n            count: ownHand.length === 0 ? game.config.initialHandSize : 1\n          })}
         >
           Mazo
         </button>

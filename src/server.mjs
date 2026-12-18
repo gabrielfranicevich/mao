@@ -126,7 +126,7 @@ const roomStartResponseSchema = z.object({
 });
 
 const actionSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("draw-card"), playerId: z.string().min(1) }).strict(),
+  z.object({ type: z.literal("draw-card"), playerId: z.string().min(1), count: z.number().int().min(0).max(1000).optional() }).strict(),
   z.object({ type: z.literal("play-card"), playerId: z.string().min(1), card: cardSchema }).strict(),
   z.object({ type: z.literal("propose-penalty"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), count: z.number().int().positive(), recoverPlayedCard: z.boolean().optional() }).strict(),
   z.object({ type: z.literal("vote-penalty"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
@@ -157,7 +157,7 @@ function serializeGame(game, viewerId = null) {
 function executeAction(game, body) {
   switch (body.type) {
     case "draw-card":
-      drawCardForPlayer(game, body.playerId);
+      drawCardForPlayer(game, body.playerId, body.count);
       break;
     case "play-card":
       playCard(game, body.playerId, body.card);

@@ -150,10 +150,10 @@ test("serves the React application shell and compiled browser entry point", asyn
 
   assert.equal(response.status, 200);
   assert.match(body, /id="root"/);
-  assert.match(body, /<script type="module" crossorigin src="\\/assets\\/[^"]+\\.js"><\\/script>/);
-  assert.doesNotMatch(body, /<style|\\.css/);
+  assert.match(body, /<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
+  assert.doesNotMatch(body, /<style|\.css/);
 
-  const scriptPath = body.match(/src="([^"]+\\.js)"/)?.[1];
+  const scriptPath = body.match(/src="([^"]+\.js)"/)?.[1];
   assert.ok(scriptPath);
   const bundleResponse = await fetch(baseUrl + scriptPath);
   const bundle = await bundleResponse.text();
@@ -170,7 +170,7 @@ test("serves the React application shell and compiled browser entry point", asyn
   const sessionResponse = await fetch(`${baseUrl}/hooks/useSession.ts`);
   const session = await sessionResponse.text();
   assert.equal(sessionResponse.status, 200);
-  assert.match(session, /localStorage\\.getItem/);
+  assert.match(session, /localStorage\.getItem/);
 });
 
 test("creates and retrieves a game", async () => {

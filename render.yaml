@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: mao
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm build
+    startCommand: node --experimental-strip-types src/server.mjs
+    envVars:
+      - key: NODE_VERSION
+        value: 22.16.0
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mao-db
+          property: connectionString
+      - key: PGSSLMODE
+        value: require
+
+databases:
+  - name: mao-db
+    databaseName: mao
+    user: mao
+    plan: free

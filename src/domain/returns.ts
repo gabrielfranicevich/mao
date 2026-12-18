@@ -39,3 +39,37 @@ export function proposeCardReturn(
 
   return proposal;
 }
+
+export function voteCardReturnProposal(
+  game: GameState,
+  proposalId: string,
+  voterId: string,
+  approve: boolean
+): CardReturnProposal {
+  const proposal = game.proposals.find(
+    (candidate) => candidate.id === proposalId && candidate.kind === "card-return"
+  );
+
+  if (!proposal || proposal.status !== "pending") {
+    throw new RangeError("Pending card return proposal not found");
+  }
+
+  getPlayer(game, voterId);
+
+  if (Object.hasOwn(proposal.votes, voterId)) {
+    throw new Error("Player has already voted on this proposal");
+  }
+
+  proposal.votes[voterId] = approve;
+
+  if (!approve) {
+    proposal.status = "rejected";
+    return proposal;
+  }
+
+  if (game.players.every((player) => proposal.votes[player.id] === true)) {
+    proposal.status = "accepted";
+  }
+
+  return proposal;
+}

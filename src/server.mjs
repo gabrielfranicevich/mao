@@ -191,8 +191,8 @@ Jugador 2</textarea>
         sessionToken = result.token;
         currentRoom = result.room;
         currentPlayer = result.player;
-        sessionStorage.setItem("mao-session-token", sessionToken);
-        sessionStorage.setItem("mao-room-id", currentRoom.id);
+        localStorage.setItem("mao-session-token", sessionToken);
+        localStorage.setItem("mao-room-id", currentRoom.id);
         renderRoom(currentRoom);
       }
 
@@ -400,11 +400,11 @@ Jugador 2</textarea>
       }
 
 
-      const savedRoomId = sessionStorage.getItem("mao-room-id");
+      const savedRoomId = localStorage.getItem("mao-room-id");
       if (sessionToken && savedRoomId) {
         refreshRoom().catch(() => {
-          sessionStorage.removeItem("mao-session-token");
-          sessionStorage.removeItem("mao-room-id");
+          localStorage.removeItem("mao-session-token");
+          localStorage.removeItem("mao-room-id");
           sessionToken = null;
         });
       }

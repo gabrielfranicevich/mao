@@ -55,3 +55,15 @@ export function returnCard(deck: Deck, card: Card): void {
 export function availableCardCount(deck: Deck): number {
   return deck.mode === "random" ? Number.POSITIVE_INFINITY : deck.available.length;
 }
+
+export function takeAvailableCard(deck: Deck, card: Card): Card | undefined {
+  if (deck.mode === "random") return card;
+
+  const index = deck.available.findIndex(
+    (available) => available.suit === card.suit && available.value === card.value
+  );
+
+  if (index === -1) return undefined;
+
+  return deck.available.splice(index, 1)[0];
+}

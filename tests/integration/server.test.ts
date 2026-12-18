@@ -3,6 +3,8 @@ import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
 import { Script } from "node:vm";
 
+process.env.MAO_ENABLE_DIRECT_GAMES = "true";
+
 const server = await createApp();
 await server.listen({ port: 0, host: "127.0.0.1" });
 

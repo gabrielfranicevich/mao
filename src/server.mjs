@@ -525,6 +525,7 @@ export async function createApp(options = {}) {
   const app = Fastify({ logger: false, bodyLimit: 65536 });
   const games = new Map();
   const queues = new Map();
+  const directGamesEnabled = process.env.MAO_ENABLE_DIRECT_GAMES === "true" && process.env.NODE_ENV !== "production";
   const database = options.database ?? (process.env.DATABASE_URL
     ? await initializeDatabase(process.env.DATABASE_URL)
     : null);
@@ -624,7 +625,7 @@ export async function createApp(options = {}) {
   });
 
   app.post("/api/games", async (request, reply) => {
-    if (process.env.NODE_ENV === "production") return reply.code(404).send({ error: "Direct game creation is disabled" });
+    if (!directGamesEnabled) return reply.code(404).send({ error: "Direct game creation is disabled" });
     const parsed = gameSetupSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game setup" });
@@ -650,7 +651,7 @@ export async function createApp(options = {}) {
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
-    if (!roomId && process.env.NODE_ENV === "production") return reply.code(404).send({ error: "Game not found" });
+    if (!roomId && !directGamesEnabled) return reply.code(404).send({ error: "Game not found" });
     let viewerId = null;
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);

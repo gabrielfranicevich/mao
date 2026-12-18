@@ -1,6 +1,6 @@
 import { createSpanishDeck, type Card } from "./cards.ts";
 import { defaultRandomSource, randomIndex, type RandomSource } from "./random.ts";
-import type { DeckMode } from "./models.ts";
+import type { DeckMode } from "../game/models.ts";
 
 export interface RandomDeck {
   readonly mode: "random";

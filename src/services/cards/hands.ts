@@ -1,6 +1,6 @@
 import type { Card } from "./cards.ts";
 import { drawCard, returnCard, type Deck } from "./deck.ts";
-import type { Player } from "./models.ts";
+import type { Player } from "../game/models.ts";
 
 export function drawHand(deck: Deck, size: number): Card[] {
   if (!Number.isInteger(size) || size < 0) {

@@ -43,7 +43,7 @@ export const gameEvents = pgTable("game_events", {
   id: bigserial("id", { mode: "number" }).primaryKey(),
   gameId: uuid("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
   type: varchar("type", { length: 64 }).notNull(),
-  actorId: uuid("actor_id"),
+  actorId: varchar("actor_id", { length: 128 }),
   payload: jsonb("payload").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
 });

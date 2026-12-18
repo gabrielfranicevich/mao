@@ -37,7 +37,7 @@ CREATE TABLE IF NOT EXISTS game_events (
   id bigserial PRIMARY KEY,
   game_id uuid NOT NULL REFERENCES games(id) ON DELETE CASCADE,
   type varchar(64) NOT NULL,
-  actor_id uuid,
+  actor_id varchar(128),
   payload jsonb NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -105,7 +105,7 @@ export async function loadGame(pool, gameId) {
   return result.rows[0] ? hydrateState(result.rows[0].state) : null;
 }
 
-export async function updateGameTransaction(pool, gameId, operation) {
+export async function updateGameTransaction(pool, gameId, operation, event) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -119,6 +119,10 @@ export async function updateGameTransaction(pool, gameId, operation) {
     await client.query(
       "UPDATE games SET status = $2, state = $3::jsonb, updated_at = now() WHERE id = $1",
       [gameId, game.status, JSON.stringify(serializeState(game))]
+    );
+    await client.query(
+      "INSERT INTO game_events (game_id, type, actor_id, payload) VALUES ($1, $2, $3, $4::jsonb)",
+      [gameId, event.type, event.playerId ?? event.proposerId ?? event.voterId ?? null, JSON.stringify(event)]
     );
     await client.query("COMMIT");
     return game;

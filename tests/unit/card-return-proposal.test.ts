@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createGame } from "../../src/domain/game.ts";
+import { proposeCardReturn } from "../../src/domain/returns.ts";
+
+function makeGame(initialHandSize = 11) {
+  return createGame({
+    id: "game",
+    players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
+    config: { deckMode: "random", initialHandSize },
+    random: () => 0
+  });
+}
+
+test("creates a card return proposal for a player with more than ten cards", () => {
+  const game = makeGame();
+  const proposal = proposeCardReturn(game, "p1", "p2", 25);
+
+  assert.equal(proposal.kind, "card-return");
+  assert.equal(proposal.proposerId, "p1");
+  assert.equal(proposal.targetPlayerId, "p2");
+  assert.equal(proposal.percentage, 25);
+  assert.equal(proposal.status, "pending");
+});
+
+test("rejects proposals for players with ten or fewer cards", () => {
+  const game = makeGame(10);
+
+  assert.throws(() => proposeCardReturn(game, "p1", "p2", 25), /more than 10 cards/);
+});
+
+test("validates the percentage and player identities", () => {
+  const game = makeGame();
+
+  for (const percentage of [0, -1, 100.1, Number.NaN]) {
+    assert.throws(() => proposeCardReturn(game, "p1", "p2", percentage), /percentage/);
+  }
+
+  assert.throws(() => proposeCardReturn(game, "missing", "p2", 25), /does not belong/);
+  assert.throws(() => proposeCardReturn(game, "p1", "missing", 25), /does not belong/);
+});
+
+test("does not allow overlapping pending proposals", () => {
+  const game = makeGame();
+
+  proposeCardReturn(game, "p1", "p2", 20);
+
+  assert.throws(() => proposeCardReturn(game, "p2", "p1", 20), /already pending/);
+});

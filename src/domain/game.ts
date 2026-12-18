@@ -1,0 +1,89 @@
+import type { Card } from "./cards.ts";
+import { createDeck, type Deck } from "./deck.ts";
+import { drawIntoHand } from "./hands.ts";
+import { createPlayer, type Player, type PlayerIdentity, type DeckMode } from "./models.ts";
+import { defaultRandomSource, type RandomSource } from "./random.ts";
+
+export const DEFAULT_INITIAL_HAND_SIZE = 5;
+export const MIN_PLAYER_COUNT = 2;
+
+export interface GameConfig {
+  readonly deckMode: DeckMode;
+  readonly initialHandSize?: number;
+}
+
+export interface GameSetup {
+  readonly id: string;
+  readonly players: readonly PlayerIdentity[];
+  readonly config: GameConfig;
+  readonly random?: RandomSource;
+}
+
+export interface GameState {
+  readonly id: string;
+  readonly players: Player[];
+  readonly deck: Deck;
+  readonly config: {
+    readonly deckMode: DeckMode;
+    readonly initialHandSize: number;
+  };
+  status: "active" | "finished";
+}
+
+export function createGame(setup: GameSetup): GameState {
+  const id = setup.id.trim();
+
+  if (!id) {
+    throw new TypeError("Game id cannot be empty");
+  }
+
+  if (setup.players.length < MIN_PLAYER_COUNT) {
+    throw new RangeError(`A game requires at least ${MIN_PLAYER_COUNT} players`);
+  }
+
+  const playerIds = new Set<string>();
+  const players = setup.players.map((identity) => {
+    const player = createPlayer(identity);
+
+    if (playerIds.has(player.id)) {
+      throw new TypeError("Player ids must be unique within a game");
+    }
+
+    playerIds.add(player.id);
+    return player;
+  });
+
+  const initialHandSize = setup.config.initialHandSize ?? DEFAULT_INITIAL_HAND_SIZE;
+
+  if (!Number.isInteger(initialHandSize) || initialHandSize < 0) {
+    throw new RangeError("Initial hand size must be a non-negative integer");
+  }
+
+  const deckMode = setup.config.deckMode;
+  const deck = createDeck(deckMode, setup.random ?? defaultRandomSource);
+
+  for (const player of players) {
+    drawIntoHand(deck, player, initialHandSize);
+  }
+
+  return {
+    id,
+    players,
+    deck,
+    config: {
+      deckMode,
+      initialHandSize
+    },
+    status: "active"
+  };
+}
+
+export function playerHand(game: GameState, playerId: string): readonly Card[] {
+  const player = game.players.find((candidate) => candidate.id === playerId);
+
+  if (!player) {
+    throw new RangeError("Player does not belong to this game");
+  }
+
+  return player.hand;
+}

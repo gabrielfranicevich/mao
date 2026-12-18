@@ -9,6 +9,20 @@ Online multiplayer Mao using a 48-card Spanish deck.
 - React, Fastify, Socket.IO, and PostgreSQL are planned for the game implementation.
 - Node's built-in test runner for the layered test suite.
 
+## Domain foundation
+
+The first domain milestone provides:
+
+- A Spanish deck with four suits and values from 1 through 12.
+- Random draws, where each draw is independent and repeated identities are allowed.
+- Non-repeating draws, where cards held by players are unavailable until returned.
+- Automatic replenishment with a complete 48-card pack when the non-repeating pool is empty.
+- Player hands and initial game setup.
+- An initial hand size of five cards by default, configurable per game.
+- An injectable random source for deterministic tests.
+
+A game requires at least two players and has no artificial maximum player count. Each player's initial hand is dealt in player-list order. In non-repeating mode, every dealt card is removed from the available pool until returned.
+
 ## Deployment
 
 The repository is configured for Render as a Node.js web service:
@@ -23,7 +37,7 @@ The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. Th
 
 Tests are organized from small rules to complete runtime behavior:
 
-- `tests/unit/`: value objects and pure functions.
+- `tests/unit/`: value objects, domain models, and pure functions.
 - `tests/component/`: isolated domain components such as decks and hands.
 - `tests/integration/`: complete server and game-engine workflows.
 - `tests/system/`: multiplayer behavior, concurrency, and transport boundaries.

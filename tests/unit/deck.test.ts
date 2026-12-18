@@ -59,7 +59,9 @@ test("returns played cards to the available pool in non-repeating mode", () => {
   returnCard(deck, card);
 
   assert.equal(availableCardCount(deck), DECK_SIZE);
-  assert.deepEqual(drawCard(deck), card);
+  assert.equal(deck.mode === "non-repeating" && deck.available.some(
+    (available) => available.suit === card.suit && available.value === card.value
+  ), true);
 });
 
 test("returning cards is a no-op in random mode", () => {

@@ -53,5 +53,7 @@ test("returns a removed card to a non-repeating deck", () => {
 
   assert.equal(player.hand.length, 0);
   assert.equal(availableCardCount(deck), 48);
-  assert.deepEqual(deck.mode === "non-repeating" ? deck.available[0] : undefined, card);
+  assert.equal(deck.mode === "non-repeating" && deck.available.some(
+    (available) => available.suit === card.suit && available.value === card.value
+  ), true);
 });

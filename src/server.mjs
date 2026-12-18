@@ -13,5 +13,5 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
 
   const server = await createApp();
   await server.listen({ port, host: "0.0.0.0" });
-  process.stdout.write("Mao listening on 0.0.0.0:" + port + "\\n");
+  process.stdout.write("Mao listening on 0.0.0.0:" + port + "\n");
 }

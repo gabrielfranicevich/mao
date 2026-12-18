@@ -50,8 +50,9 @@ export interface CardReturnProposal {
   readonly proposerId: string;
   readonly targetPlayerId: string;
   readonly percentage: number;
+  returnedCount?: number;
   votes: Record<string, boolean>;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "accepted" | "rejected" | "applied";
 }
 
 export type GameProposal = PenaltyProposal | CardReturnProposal;

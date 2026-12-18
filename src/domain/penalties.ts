@@ -61,3 +61,47 @@ export function proposePenalty(
 
   return proposal;
 }
+
+export function votePenaltyProposal(
+  game: GameState,
+  proposalId: string,
+  voterId: string,
+  approve: boolean
+): PenaltyProposal {
+  const proposal = game.proposals.find(
+    (candidate) => candidate.id === proposalId && candidate.kind === "penalty"
+  );
+
+  if (!proposal || proposal.status !== "pending") {
+    throw new RangeError("Pending penalty proposal not found");
+  }
+
+  if (voterId !== proposal.proposerId && voterId !== proposal.targetPlayerId) {
+    throw new RangeError("Only the proposer and target player can vote");
+  }
+
+  if (Object.hasOwn(proposal.votes, voterId)) {
+    throw new Error("Player has already voted on this proposal");
+  }
+
+  proposal.votes[voterId] = approve;
+
+  if (!approve) {
+    proposal.status = "rejected";
+
+    if (proposal.reservedCard) {
+      returnCard(game.deck, proposal.reservedCard);
+    }
+
+    return proposal;
+  }
+
+  if (
+    proposal.votes[proposal.proposerId] === true &&
+    proposal.votes[proposal.targetPlayerId] === true
+  ) {
+    proposal.status = "accepted";
+  }
+
+  return proposal;
+}

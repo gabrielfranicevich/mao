@@ -25,7 +25,34 @@ const page = `<!doctype html>
       <h1>Mao</h1>
       <p>Partidas de Mao con baraja española.</p>
       <section>
-        <h2>Nueva partida</h2>
+        <h2>Nueva sala</h2>
+        <form id="room-create-form">
+          <label for="room-player-name">Tu nombre</label>
+          <input id="room-player-name" name="name" maxlength="64" required>
+          <label for="room-deck-mode">Modo de mazo</label>
+          <select id="room-deck-mode" name="deckMode">
+            <option value="non-repeating">Sin repetición</option>
+            <option value="random">Aleatorio</option>
+          </select>
+          <label for="room-hand-size">Cartas iniciales</label>
+          <input id="room-hand-size" name="initialHandSize" type="number" min="0" max="1000" value="5" required>
+          <button type="submit">Crear sala</button>
+        </form>
+        <h2>Unirse a una sala</h2>
+        <form id="room-join-form">
+          <label for="room-code">Código de sala</label>
+          <input id="room-code" name="code" maxlength="8" required>
+          <label for="join-player-name">Tu nombre</label>
+          <input id="join-player-name" name="name" maxlength="64" required>
+          <button type="submit">Unirse</button>
+        </form>
+      </section>
+      <section id="room" aria-live="polite">
+        <h2>Sala</h2>
+        <p>Todavía no estás en una sala.</p>
+      </section>
+      <section>
+        <h2>Partida directa (modo de desarrollo)</h2>
         <form id="game-form">
           <label for="players">Jugadores (uno por línea)</label>
           <textarea id="players" name="players" required>Jugador 1
@@ -48,9 +75,15 @@ Jugador 2</textarea>
     </main>
     <script type="module">
       const form = document.querySelector("#game-form");
+      const roomCreateForm = document.querySelector("#room-create-form");
+      const roomJoinForm = document.querySelector("#room-join-form");
+      const roomSection = document.querySelector("#room");
       const gameSection = document.querySelector("#game");
       const message = document.querySelector("#message");
       let currentGame = null;
+      let currentRoom = null;
+      let currentPlayer = null;
+      let sessionToken = null;
 
       function node(tag, content) {
         const element = document.createElement(tag);
@@ -70,7 +103,10 @@ Jugador 2</textarea>
         try {
           const response = await fetch("/api/games/" + currentGame.id + "/actions", {
             method: "POST",
-            headers: { "content-type": "application/json" },
+            headers: {
+              "content-type": "application/json",
+              ...(sessionToken ? { authorization: "Bearer " + sessionToken } : {})
+            },
             body: JSON.stringify(action)
           });
           const result = await response.json();
@@ -92,6 +128,83 @@ Jugador 2</textarea>
         }
         return select;
       }
+
+
+      function renderRoom(room) {
+        currentRoom = room;
+        roomSection.replaceChildren();
+        roomSection.append(node("h2", "Sala " + room.code));
+        roomSection.append(node("p", "Estado: " + room.status));
+        const players = node("ul");
+        for (const player of room.players) {
+          players.append(node("li", player.name + (player.id === room.hostPlayerId ? " (anfitrión)" : "")));
+        }
+        roomSection.append(players);
+        if (room.status === "waiting" && currentPlayer?.id === room.hostPlayerId) {
+          const start = node("button", "Iniciar partida");
+          start.type = "button";
+          start.addEventListener("click", async () => {
+            try {
+              const response = await fetch("/api/rooms/" + room.id + "/start", {
+                method: "POST",
+                headers: { authorization: "Bearer " + sessionToken }
+              });
+              const result = await response.json();
+              if (!response.ok) throw new Error(result.error ?? "No se pudo iniciar la partida");
+              currentRoom = result.room;
+              renderRoom(result.room);
+              renderGame(result.game);
+            } catch (error) {
+              message.textContent = error.message;
+            }
+          });
+          roomSection.append(start);
+        }
+      }
+
+      async function submitRoom(url, body) {
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(body)
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "No se pudo procesar la sala");
+        sessionToken = result.token;
+        currentRoom = result.room;
+        currentPlayer = result.player;
+        sessionStorage.setItem("mao-session-token", sessionToken);
+        sessionStorage.setItem("mao-room-id", currentRoom.id);
+        renderRoom(currentRoom);
+      }
+
+      roomCreateForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        message.textContent = "";
+        try {
+          await submitRoom("/api/rooms", {
+            name: roomCreateForm.elements.name.value.trim(),
+            config: {
+              deckMode: roomCreateForm.elements.deckMode.value,
+              initialHandSize: Number(roomCreateForm.elements.initialHandSize.value)
+            }
+          });
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
+
+      roomJoinForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        message.textContent = "";
+        try {
+          await submitRoom("/api/rooms/" + encodeURIComponent(roomJoinForm.elements.code.value.trim()) + "/join", {
+            name: roomJoinForm.elements.name.value.trim()
+          });
+        } catch (error) {
+          message.textContent = error.message;
+        }
+      });
 
       function renderGame(game) {
         currentGame = game;

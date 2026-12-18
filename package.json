@@ -8,8 +8,8 @@
     "node": ">=22.16.0"
   },
   "scripts": {
-    "build": "node --check src/server.mjs && node --experimental-strip-types --check src/domain/cards.ts",
+    "build": "node --check src/server.mjs && node --experimental-strip-types --check src/domain/cards.ts && node --experimental-strip-types --check src/domain/models.ts",
     "start": "node src/server.mjs",
-    "test": "node --experimental-strip-types --test tests/unit/cards.test.ts tests/integration/server.test.ts"
+    "test": "node --experimental-strip-types --test tests/unit/*.test.ts tests/integration/*.test.ts"
   }
 }

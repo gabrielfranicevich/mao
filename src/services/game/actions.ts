@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import type { Card } from "./cards.ts";
-import { returnCard, type Deck } from "./deck.ts";
-import { drawIntoHand, removeFromHand } from "./hands.ts";
+import type { Card } from "../cards/cards.ts";
+import { returnCard, type Deck } from "../cards/deck.ts";
+import { drawIntoHand, removeFromHand } from "../cards/hands.ts";
 import type { GameState } from "./game.ts";
 
 export function playCard(game: GameState, playerId: string, card: Card): Card {

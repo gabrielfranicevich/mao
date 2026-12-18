@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { randomIndex } from "./random.ts";
-import { returnCard } from "./deck.ts";
+import { randomIndex } from "../cards/random.ts";
+import { returnCard } from "../cards/deck.ts";
 import { assertActiveGame, getPlayer } from "./actions.ts";
 import type { CardReturnProposal, GameState } from "./game.ts";
 

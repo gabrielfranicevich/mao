@@ -1,8 +1,8 @@
-import type { Card } from "./cards.ts";
-import { createDeck, drawCard, returnCard, type Deck } from "./deck.ts";
-import { drawIntoHand } from "./hands.ts";
+import type { Card } from "../cards/cards.ts";
+import { createDeck, drawCard, returnCard, type Deck } from "../cards/deck.ts";
+import { drawIntoHand } from "../cards/hands.ts";
 import { createPlayer, type Player, type PlayerIdentity, type DeckMode } from "./models.ts";
-import { defaultRandomSource, type RandomSource } from "./random.ts";
+import { defaultRandomSource, type RandomSource } from "../cards/random.ts";
 
 export const DEFAULT_INITIAL_HAND_SIZE = 5;
 export const MIN_PLAYER_COUNT = 2;

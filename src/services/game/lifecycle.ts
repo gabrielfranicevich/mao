@@ -1,4 +1,4 @@
-import { returnCard } from "./deck.ts";
+import { returnCard } from "../cards/deck.ts";
 import { assertActiveGame, getPlayer } from "./actions.ts";
 import type { GameState } from "./game.ts";
 

@@ -1,6 +1,6 @@
 import { Pool } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { defaultRandomSource } from "../services/game/random.ts";
+import { defaultRandomSource } from "../services/cards/random.ts";
 import * as schema from "./schema.ts";
 import { games } from "./schema.ts";
 

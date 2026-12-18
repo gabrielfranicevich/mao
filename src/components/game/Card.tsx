@@ -1,5 +1,5 @@
 import React from "react";
-import { cardLabel } from "../api";
+import { cardLabel } from "../../services/api";
 
 export function PlayingCard({ card, onClick, onDoubleClick, disabled = false, selected = false }) {
   const suitSymbols = {

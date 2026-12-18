@@ -1,6 +1,6 @@
 import React, { useState } from "react";
-import { cardLabel } from "../api";
-import { getContextualPlayerActions } from "../player-actions";
+import { cardLabel } from "../../services/api";
+import { getContextualPlayerActions } from "../../services/players/player-actions";
 import { PlayingCard } from "./Card";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";

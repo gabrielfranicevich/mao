@@ -216,8 +216,7 @@ test("proposes and approves a penalty through the API", async () => {
 });
 
 test("proposes and unanimously approves a card return", async () => {
-  const game = await createTestGame(5);
-  await act(game.id, { type: "draw-card", playerId: "p2", count: 6 });
+  const game = await createTestGame(11);
   const proposed = await act(game.id, {
     type: "propose-card-return",
     proposerId: "p1",

@@ -4,16 +4,18 @@ import { createGame } from "../../src/domain/game.ts";
 import { proposeCardReturn, voteCardReturnProposal } from "../../src/domain/returns.ts";
 
 function makeGame() {
-  return createGame({
+  const game = createGame({
     id: "game",
     players: [
       { id: "p1", name: "Alice" },
       { id: "p2", name: "Bob" },
       { id: "p3", name: "Cara" }
     ],
-    config: { deckMode: "random", initialHandSize: 11 },
+    config: { deckMode: "random", initialHandSize: 5 },
     random: () => 0
   });
+  game.players[1]!.hand.length = 11;
+  return game;
 }
 
 test("requires unanimous approval from every player, including the beneficiary", () => {

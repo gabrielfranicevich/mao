@@ -9,15 +9,17 @@ import {
 } from "../../src/domain/returns.ts";
 
 function makeGame(random = () => 0) {
-  return createGame({
+  const game = createGame({
     id: "game",
     players: [
       { id: "p1", name: "Alice" },
       { id: "p2", name: "Bob" }
     ],
-    config: { deckMode: "non-repeating", initialHandSize: 12 },
+    config: { deckMode: "non-repeating", initialHandSize: 5 },
     random
   });
+  game.players[1]!.hand.length = 25;
+  return game;
 }
 
 test("returns the configured percentage after unanimous approval", () => {
@@ -32,9 +34,9 @@ test("returns the configured percentage after unanimous approval", () => {
   voteCardReturnProposal(game, proposal.id, "p2", true);
 
   assert.equal(proposal.status, "applied");
-  assert.equal(proposal.returnedCount, 3);
-  assert.equal(target.hand.length, before - 3);
-  assert.equal(availableCardCount(game.deck), availableBefore + 3);
+  assert.equal(proposal.returnedCount, 7);
+  assert.equal(target.hand.length, before - 7);
+  assert.equal(availableCardCount(game.deck), availableBefore + 7);
 });
 
 test("rounds a fractional card count up to the next whole card", () => {
@@ -44,7 +46,7 @@ test("rounds a fractional card count up to the next whole card", () => {
   voteCardReturnProposal(game, proposal.id, "p1", true);
   voteCardReturnProposal(game, proposal.id, "p2", true);
 
-  assert.equal(proposal.returnedCount, 2);
+  assert.equal(proposal.returnedCount, 3);
 });
 
 test("selects returned cards without replacement", () => {
@@ -57,8 +59,8 @@ test("selects returned cards without replacement", () => {
   voteCardReturnProposal(game, proposal.id, "p2", true);
 
   const remaining = target.hand;
-  assert.equal(remaining.length, 6);
-  assert.equal(proposal.returnedCount, 6);
+  assert.equal(remaining.length, 12);
+  assert.equal(proposal.returnedCount, 13);
   assert.equal(original.length, remaining.length + proposal.returnedCount);
 });
 

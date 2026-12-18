@@ -8,7 +8,8 @@ export function ProposalPanel({ game, currentPlayerId, onAction }) {
   const [percentage, setPercentage] = useState("");
 
   const otherPlayers = game.players.filter((player) => player.id !== currentPlayerId);
-  const eligibleTargets = game.players.filter((player) => player.handCount > 10);
+  const minimumHandSize = game.config.initialHandSize * 2;
+  const eligibleTargets = game.players.filter((player) => player.handCount > minimumHandSize);
 
   function proposePenalty(event) {
     event.preventDefault();
@@ -64,11 +65,12 @@ export function ProposalPanel({ game, currentPlayerId, onAction }) {
         </form>
       </section>
       <section>
-        <h3>Proponer devolución de cartas</h3>
+        <h3>Apiadarse</h3>
+        <p>Disponible cuando un jugador tiene más de {minimumHandSize} cartas (el doble de la mano inicial).</p>
         <form onSubmit={proposeReturn}>
           <p>
             <label>
-              Jugador con más de 10 cartas
+              Jugador
               <select value={returnTarget} onChange={(event) => setReturnTarget(event.target.value)} required>
                 <option value="">Elegir jugador</option>
                 {eligibleTargets.map((player) => <option key={player.id} value={player.id}>{player.name} ({player.handCount})</option>)}
@@ -77,11 +79,11 @@ export function ProposalPanel({ game, currentPlayerId, onAction }) {
           </p>
           <p>
             <label>
-              Porcentaje a devolver
+              Porcentaje de cartas a devolver
               <input type="number" min="0.01" max="100" step="any" value={percentage} onChange={(event) => setPercentage(event.target.value)} required />
             </label>
           </p>
-          <button type="submit" disabled={eligibleTargets.length === 0}>Proponer devolución</button>
+          <button type="submit" disabled={eligibleTargets.length === 0}>Proponer apiadarse</button>
         </form>
       </section>
       <section>
@@ -99,7 +101,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction }) {
                 && !Object.hasOwn(proposal.votes, currentPlayerId);
               const summary = proposal.kind === "penalty"
                 ? "Penalización de " + proposal.count + " cartas"
-                : "Devolución del " + proposal.percentage + "%";
+                : "Apiadarse: devolver el " + proposal.percentage + "%";
               return (
                 <li key={proposal.id}>
                   <p>

@@ -18,9 +18,10 @@ export function proposeCardReturn(
 
   getPlayer(game, proposerId);
   const target = getPlayer(game, targetPlayerId);
+  const minimumHandSize = game.config.initialHandSize * 2;
 
-  if (target.hand.length <= 10) {
-    throw new RangeError("Card return proposals require a player with more than 10 cards");
+  if (target.hand.length <= minimumHandSize) {
+    throw new RangeError(`Apiadarse requires a player with more than ${minimumHandSize} cards`);
   }
 
   if (!Number.isFinite(percentage) || percentage <= 0 || percentage > 100) {

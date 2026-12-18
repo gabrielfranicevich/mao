@@ -3,16 +3,18 @@ import test from "node:test";
 import { createGame } from "../../src/domain/game.ts";
 import { proposeCardReturn } from "../../src/domain/returns.ts";
 
-function makeGame(initialHandSize = 11) {
-  return createGame({
+function makeGame(initialHandSize = 5, targetHandSize = 11) {
+  const game = createGame({
     id: "game",
     players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
     config: { deckMode: "random", initialHandSize },
     random: () => 0
   });
+  game.players[1]!.hand.length = targetHandSize;
+  return game;
 }
 
-test("creates a card return proposal for a player with more than ten cards", () => {
+test("allows apiadarse when a player has more than twice the initial hand size", () => {
   const game = makeGame();
   const proposal = proposeCardReturn(game, "p1", "p2", 25);
 
@@ -23,10 +25,15 @@ test("creates a card return proposal for a player with more than ten cards", () 
   assert.equal(proposal.status, "pending");
 });
 
-test("rejects proposals for players with ten or fewer cards", () => {
-  const game = makeGame(10);
-
+test("requires strictly more than twice the configured initial hand size", () => {
+  const game = makeGame(5, 10);
   assert.throws(() => proposeCardReturn(game, "p1", "p2", 25), /more than 10 cards/);
+
+  const largerInitialHand = makeGame(6, 12);
+  assert.throws(() => proposeCardReturn(largerInitialHand, "p1", "p2", 25), /more than 12 cards/);
+
+  const eligibleGame = makeGame(6, 13);
+  assert.doesNotThrow(() => proposeCardReturn(eligibleGame, "p1", "p2", 25));
 });
 
 test("validates the percentage and player identities", () => {

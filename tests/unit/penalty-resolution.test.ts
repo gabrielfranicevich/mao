@@ -56,7 +56,7 @@ test("restores the previous table card when the current card is recovered", () =
   votePenaltyProposal(game, proposal.id, "p2", true);
 
   assert.deepEqual(game.tableCard, neutral);
-  assert.deepEqual(game.tableHistory, [neutral]);
+  assert.deepEqual(game.tableHistory, [{ card: neutral, playerId: null }]);
   assert.ok(game.players[1]!.hand.some((card) => card.suit === played.suit && card.value === played.value));
 });
 
@@ -70,6 +70,28 @@ test("keeps the table unchanged when recovery is rejected", () => {
 
   assert.deepEqual(game.tableCard, played);
   assert.equal(game.tableHistory.length, 2);
+  assert.equal(game.tableCardPlayerId, "p2");
+});
+
+
+test("does not rewind the table when another player has played an identical card", () => {
+  const game = createGame({
+    id: "game",
+    players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
+    config: { deckMode: "random", initialHandSize: 1 },
+    random: () => 0
+  });
+  const targetCard = game.players[1]!.hand[0]!;
+  const laterCard = game.players[0]!.hand[0]!;
+  playCard(game, "p2", targetCard);
+  playCard(game, "p1", laterCard);
+
+  const proposal = proposePenalty(game, "p1", "p2", 1, true);
+  votePenaltyProposal(game, proposal.id, "p1", true);
+  votePenaltyProposal(game, proposal.id, "p2", true);
+
+  assert.equal(game.tableCardPlayerId, "p1");
+  assert.equal(game.tableHistory.length, 3);
 });
 
 test("does not resolve rejected or pending proposals", () => {

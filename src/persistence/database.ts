@@ -57,8 +57,15 @@ function serializeState(game) {
 }
 
 function hydrateState(state) {
+  const tableHistory = state.tableHistory?.map((entry) =>
+    entry.card ? entry : { card: entry, playerId: null }
+  ) ?? [{ card: state.tableCard, playerId: null }];
+  const top = tableHistory[tableHistory.length - 1];
   return {
     ...state,
+    tableHistory,
+    tableCard: top?.card ?? state.tableCard,
+    tableCardPlayerId: state.tableCardPlayerId ?? top?.playerId ?? null,
     deck: {
       ...state.deck,
       random: defaultRandomSource

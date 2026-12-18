@@ -128,12 +128,15 @@ export function resolvePenaltyProposal(
 
   if (proposal.reservedCard) {
     if (
+      game.tableCardPlayerId === proposal.targetPlayerId &&
       game.tableCard.suit === proposal.reservedCard.suit &&
       game.tableCard.value === proposal.reservedCard.value &&
       game.tableHistory.length > 1
     ) {
       game.tableHistory.pop();
-      game.tableCard = game.tableHistory[game.tableHistory.length - 1]!;
+      const previousTableCard = game.tableHistory[game.tableHistory.length - 1]!;
+      game.tableCard = previousTableCard.card;
+      game.tableCardPlayerId = previousTableCard.playerId;
     }
     target.hand.push(proposal.reservedCard);
     delete game.lastPlayedCards[proposal.targetPlayerId];

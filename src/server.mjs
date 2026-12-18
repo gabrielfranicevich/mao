@@ -503,7 +503,8 @@ const gameResponseSchema = z.object({
   status: z.enum(["active", "finished"]),
   config: gameConfigResponseSchema,
   tableCard: cardSchema,
-  tableHistory: z.array(cardSchema),
+  tableHistory: z.array(z.object({ card: cardSchema, playerId: z.string().min(1).nullable() })),
+  tableCardPlayerId: z.string().min(1).nullable(),
   players: z.array(z.object({
     id: z.string().min(1),
     name: z.string().min(1),
@@ -564,6 +565,7 @@ function serializeGame(game, viewerId = null) {
     config: game.config,
     tableCard: game.tableCard,
     tableHistory: game.tableHistory,
+    tableCardPlayerId: game.tableCardPlayerId,
     players: game.players.map((player) => ({
       id: player.id,
       name: player.name,

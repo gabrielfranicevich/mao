@@ -12,7 +12,8 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   const played = removeFromHand(player, card);
   returnCard(game.deck, played);
   game.tableCard = played;
-  game.tableHistory.push(played);
+  game.tableHistory.push({ card: played, playerId });
+  game.tableCardPlayerId = playerId;
   game.lastPlayedCards[playerId] = played;
 
   return played;

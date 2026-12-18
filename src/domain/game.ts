@@ -24,7 +24,8 @@ export interface GameState {
   readonly players: Player[];
   readonly deck: Deck;
   tableCard: Card;
-  tableHistory: Card[];
+  tableHistory: { card: Card; playerId: string | null }[];
+  tableCardPlayerId: string | null;
   readonly config: {
     readonly deckMode: DeckMode;
     readonly initialHandSize: number;
@@ -102,7 +103,8 @@ export function createGame(setup: GameSetup): GameState {
     players,
     deck,
     tableCard,
-    tableHistory: [tableCard],
+    tableHistory: [{ card: tableCard, playerId: null }],
+    tableCardPlayerId: null,
     config: {
       deckMode,
       initialHandSize

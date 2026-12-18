@@ -104,6 +104,14 @@ export function createRealtimeServer(server, dependencies) {
     }
   }
 
+  io.broadcastRoomUpdate = async (roomId) => {
+    const room = await roomService.get(roomId);
+    if (!room) return;
+    io.to(roomId).emit("room:state", room);
+    await emitPresence(roomId);
+  };
+  io.broadcastGameState = emitGameState;
+
   io.on("connection", async (socket) => {
     const { roomId, player } = socket.data;
     socket.join(roomId);

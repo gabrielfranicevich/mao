@@ -11,6 +11,7 @@ import { playCard } from "./domain/actions.ts";
 import { proposePenalty, votePenaltyProposal } from "./domain/penalties.ts";
 import { proposeCardReturn, voteCardReturnProposal } from "./domain/returns.ts";
 import { finishGame } from "./domain/lifecycle.ts";
+import { createRealtimeServer } from "./server/realtime.mjs";
 
 const games = new Map();
 const sourceDirectory = dirname(fileURLToPath(import.meta.url));
@@ -186,6 +187,24 @@ export async function createApp(options = {}) {
 
   const roomService = new RoomService(database);
 
+  const io = createRealtimeServer(app.server, {
+    roomService,
+    actionSchema,
+    executeAction,
+    database,
+    games,
+    getGame: async (gameId) => database
+      ? loadGame(database.pool, gameId)
+      : games.get(gameId) ?? null,
+    updateGameTransaction,
+    enqueue
+  });
+  app.io = io;
+  app.addHook("onClose", async () => {
+    io.disconnectSockets(true);
+    io.engine.close();
+  });
+
   if (database) {
     for (const game of await loadGames(database.db)) games.set(game.id, game);
     app.addHook("onClose", async () => database.pool.end());
@@ -237,6 +256,7 @@ export async function createApp(options = {}) {
     }
     try {
       const joined = await roomService.join(request.params.code, parsed.data.name);
+      await io.broadcastRoomUpdate(joined.room.id);
       return reply.code(200).send(guestSessionResponseSchema.parse(joined));
     } catch (error) {
       const status = error instanceof RangeError ? 404 : 409;
@@ -273,6 +293,8 @@ export async function createApp(options = {}) {
       games.set(game.id, game);
       if (database) await persistGame(database.db, game, room.id);
       else await roomService.attachGame(room.id, game.id);
+      await io.broadcastRoomUpdate(room.id);
+      await io.broadcastGameState(room.id);
       return reply.code(201).send(roomStartResponseSchema.parse({ room: activeRoom, game: serializeGame(game, player.id) }));
     } catch (error) {
       return reply.code(409).send({ error: error.message });
@@ -353,6 +375,7 @@ export async function createApp(options = {}) {
         } else {
           executeAction(game, parsed.data);
         }
+        if (roomId) await io.broadcastGameState(roomId);
         return serializeGame(game, viewerId);
       });
     } catch (error) {

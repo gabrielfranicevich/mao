@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";\nimport { randomIndex } from "./random.ts";\nimport { returnCard } from "./deck.ts";
 import { assertActiveGame, getPlayer } from "./actions.ts";
 import type { CardReturnProposal, GameState } from "./game.ts";
 
@@ -69,7 +69,42 @@ export function voteCardReturnProposal(
 
   if (game.players.every((player) => proposal.votes[player.id] === true)) {
     proposal.status = "accepted";
+    resolveCardReturnProposal(game, proposal.id);
   }
+
+  return proposal;
+}
+
+export function resolveCardReturnProposal(
+  game: GameState,
+  proposalId: string
+): CardReturnProposal {
+  const proposal = game.proposals.find(
+    (candidate) => candidate.id === proposalId && candidate.kind === "card-return"
+  );
+
+  if (!proposal || proposal.status !== "accepted") {
+    throw new RangeError("Unanimously accepted card return proposal not found");
+  }
+
+  const target = getPlayer(game, proposal.targetPlayerId);
+  const returnCount = Math.ceil(target.hand.length * proposal.percentage / 100);
+  const indexes = Array.from({ length: target.hand.length }, (_, index) => index);
+  const selectedIndexes: number[] = [];
+
+  for (let index = 0; index < returnCount; index += 1) {
+    selectedIndexes.push(indexes.splice(randomIndex(indexes.length, game.deck.random), 1)[0]!);
+  }
+
+  selectedIndexes.sort((left, right) => right - left);
+
+  for (const index of selectedIndexes) {
+    const [card] = target.hand.splice(index, 1);
+    returnCard(game.deck, card!);
+  }
+
+  proposal.returnedCount = returnCount;
+  proposal.status = "applied";
 
   return proposal;
 }

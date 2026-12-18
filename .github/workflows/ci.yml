@@ -53,9 +53,9 @@ jobs:
         run: pnpm install --no-frozen-lockfile
 
       - name: Commit lockfile changes
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || github.event_name == 'push'
         env:
-          BRANCH_NAME: ${{ github.head_ref }}
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref || github.ref_name }}
         run: |
           if ! git diff --quiet -- pnpm-lock.yaml; then
             git config user.name 'github-actions[bot]'

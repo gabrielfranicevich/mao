@@ -176,6 +176,7 @@ test("creates and retrieves a game", async () => {
 
   assert.equal(game.players.length, 2);
   assert.deepEqual(game.players.map((player) => player.hand.length), [2, 2]);
+  assert.equal(game.deckSize, 44);
 
   const response = await fetch(`${baseUrl}/api/games/${game.id}`);
   assert.deepEqual(await response.json(), game);
@@ -442,6 +443,24 @@ test("synchronizes public and private game state over authenticated room sockets
     const finalState = await finalResponse.json();
     assert.deepEqual(finalState.players.map((player) => player.handCount), [2, 0]);
     assert.equal(finalState.tableHistory.length, 4);
+
+    const restUpdatePromise = nextSocketEvent(guestSocket, "game:state");
+    const restAction = await fetch(baseUrl + "/api/games/" + game.id + "/actions", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        authorization: "Bearer " + host.token
+      },
+      body: JSON.stringify({
+        type: "play-card",
+        playerId: host.player.id,
+        card: finalState.players[0].hand[0]
+      })
+    });
+    assert.equal(restAction.status, 200);
+    const restUpdate = await restUpdatePromise;
+    assert.equal(restUpdate.public.tableHistory.length, 5);
+    assert.equal(restUpdate.public.tableCardPlayerId, host.player.id);
   } finally {
     hostSocket.disconnect();
     guestSocket.disconnect();
@@ -461,5 +480,53 @@ test("rejects invalid guest tokens and sockets joining rooms they do not belong 
   } finally {
     invalid.disconnect();
     otherRoom.disconnect();
+  }
+});
+
+test("serializes socket actions across separate server instances", async () => {
+  if (!process.env.DATABASE_URL) return;
+  const { host, guest, game } = await createRealtimeRoom();
+  const secondServer = await createApp();
+  await secondServer.listen({ port: 0, host: "127.0.0.1" });
+  const secondAddress = secondServer.server.address();
+  if (!secondAddress || typeof secondAddress === "string") throw new Error("Second test server did not bind to a TCP port");
+  const secondBaseUrl = "http://127.0.0.1:" + secondAddress.port;
+  const hostSocket = createRealtimeSocket(host.room.id, host.token);
+  const guestSocket = createSocket(secondBaseUrl, {
+    autoConnect: false,
+    transports: ["websocket"],
+    auth: { roomId: host.room.id, token: guest.token }
+  });
+
+  try {
+    const hostStatePromise = nextSocketEvent(hostSocket, "game:state");
+    const guestStatePromise = nextSocketEvent(guestSocket, "game:state");
+    await Promise.all([connectRoomSocket(hostSocket), connectRoomSocket(guestSocket)]);
+    const [hostState, guestState] = await Promise.all([hostStatePromise, guestStatePromise]);
+    const results = await Promise.all([
+      hostSocket.emitWithAck("game:action", {
+        type: "play-card",
+        playerId: host.player.id,
+        card: hostState.private.hand[0]
+      }),
+      guestSocket.emitWithAck("game:action", {
+        type: "play-card",
+        playerId: guest.player.id,
+        card: guestState.private.hand[0]
+      })
+    ]);
+    assert.ok(results.every((result) => result.ok));
+
+    const response = await fetch(baseUrl + "/api/games/" + game.id, {
+      headers: { authorization: "Bearer " + host.token }
+    });
+    assert.equal(response.status, 200);
+    const finalState = await response.json();
+    assert.deepEqual(finalState.players.map((player) => player.handCount), [1, 1]);
+    assert.equal(finalState.tableHistory.length, 3);
+  } finally {
+    hostSocket.disconnect();
+    guestSocket.disconnect();
+    await secondServer.close();
   }
 });

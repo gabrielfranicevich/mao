@@ -232,13 +232,16 @@ Jugador 2</textarea>
         }
         gameSection.append(proposalsSection);
 
+        const finishForm = node("form");
+        const finishPlayer = playerSelect(game.players, "playerId");
         const finish = node("button", "Finalizar partida");
-        finish.type = "button";
-        finish.addEventListener("click", () => {
-          const playerId = game.players[0].id;
-          act({ type: "finish", playerId });
+        finish.type = "submit";
+        finishForm.append(node("label", "Finaliza "), finishPlayer, finish);
+        finishForm.addEventListener("submit", (event) => {
+          event.preventDefault();
+          act({ type: "finish", playerId: finishPlayer.value });
         });
-        gameSection.append(finish);
+        gameSection.append(finishForm);
       }
 
       form.addEventListener("submit", async (event) => {

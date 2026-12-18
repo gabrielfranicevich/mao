@@ -144,31 +144,33 @@ test("creates rooms, joins with guest sessions, and starts games", async () => {
   assert.equal(allowed.status, 200);
 });
 
-test("serves the unstyled game page and browser entry point", async () => {
+test("serves the React application shell and compiled browser entry point", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(body, /<h1>Mao<\/h1>/);
-  assert.match(body, /id="room-create-form"/);
-  assert.match(body, /id="room-join-form"/);
-  assert.match(body, /id="game-form"/);
-  assert.match(body, /<script type="module" src="\/main\.ts"><\/script>/);
-  assert.doesNotMatch(body, /localStorage|getSessionToken|Carta actual|Proponer penalización|Finalizar partida/);
-  assert.doesNotMatch(body, /<style|\.css/);
+  assert.match(body, /id="root"/);
+  assert.match(body, /<script type="module" crossorigin src="\\/assets\\/[^"]+\\.js"><\\/script>/);
+  assert.doesNotMatch(body, /<style|\\.css/);
+
+  const scriptPath = body.match(/src="([^"]+\\.js)"/)?.[1];
+  assert.ok(scriptPath);
+  const bundleResponse = await fetch(baseUrl + scriptPath);
+  const bundle = await bundleResponse.text();
+  assert.equal(bundleResponse.status, 200);
+  assert.match(bundle, /Crear una sala/);
+  assert.match(bundle, /Proponer penalización/);
+  assert.match(bundle, /Finalizar partida/);
 
   const mainResponse = await fetch(`${baseUrl}/main.ts`);
   const main = await mainResponse.text();
   assert.equal(mainResponse.status, 200);
   assert.match(main, /getSessionToken/);
-  assert.match(main, /Carta actual/);
-  assert.match(main, /Proponer penalización/);
-  assert.match(main, /Finalizar partida/);
 
   const sessionResponse = await fetch(`${baseUrl}/hooks/useSession.ts`);
   const session = await sessionResponse.text();
   assert.equal(sessionResponse.status, 200);
-  assert.match(session, /localStorage\.getItem/);
+  assert.match(session, /localStorage\\.getItem/);
 });
 
 test("creates and retrieves a game", async () => {

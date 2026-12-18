@@ -32,12 +32,20 @@ test("disables direct game creation in production", async () => {
   assert.equal(response.status, 404);
 });
 
-test("serves the plain room interface without exposing the development form", async () => {
+test("serves the React application shell and compiled browser bundle without styles", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
   assert.equal(response.status, 200);
-  assert.match(body, /id="room-create-form"/);
-  assert.match(body, /<section hidden>/);
-  assert.doesNotMatch(body, /<style|\.css/);
+  assert.match(body, /id="root"/);
+  assert.match(body, /<script type="module" crossorigin src="\\/assets\\/[^"]+\\.js"><\\/script>/);
+  assert.doesNotMatch(body, /<style|\\.css/);
+
+  const scriptPath = body.match(/src="([^"]+\\.js)"/)?.[1];
+  assert.ok(scriptPath);
+  const bundleResponse = await fetch(baseUrl + scriptPath);
+  assert.equal(bundleResponse.status, 200);
+  const bundle = await bundleResponse.text();
+  assert.match(bundle, /Crear una sala/);
+  assert.match(bundle, /Unirse a una sala/);
 });

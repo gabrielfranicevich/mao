@@ -17,3 +17,30 @@ test("random mode can select the last card identity", () => {
   assert.equal(card.value, 12);
   assert.equal(DECK_SIZE, 48);
 });
+
+test("non-repeating mode starts with one complete deck", () => {
+  const deck = createDeck("non-repeating", () => 0);
+  assert.equal(deck.mode, "non-repeating");
+  if (deck.mode === "non-repeating") {
+    assert.equal(deck.available.length, DECK_SIZE);
+    assert.equal(deck.packsCreated, 1);
+  }
+});
+
+test("non-repeating mode removes each drawn card from availability", () => {
+  const deck = createDeck("non-repeating", () => 0);
+  const first = drawCard(deck);
+  const second = drawCard(deck);
+
+  assert.notDeepEqual(first, second);
+  assert.equal(deck.mode === "non-repeating" ? deck.available.length : -1, DECK_SIZE - 2);
+});
+
+test("non-repeating mode draws 48 distinct card identities", () => {
+  const deck = createDeck("non-repeating", () => 0);
+  const cards = Array.from({ length: DECK_SIZE }, () => drawCard(deck));
+  const identities = new Set(cards.map((card) => `${card.suit}:${card.value}`));
+
+  assert.equal(identities.size, DECK_SIZE);
+  assert.equal(deck.mode === "non-repeating" ? deck.available.length : -1, 0);
+});

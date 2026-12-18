@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createGame } from "../../src/domain/game.ts";
-import { drawIntoHand } from "../../src/domain/hands.ts";
-import { proposeCardReturn, voteCardReturnProposal } from "../../src/domain/returns.ts";
+import { createGame } from "../../src/services/game/game.ts";
+import { drawIntoHand } from "../../src/services/game/hands.ts";
+import { proposeCardReturn, voteCardReturnProposal } from "../../src/services/game/returns.ts";
 
 function makeGame() {
   const game = createGame({

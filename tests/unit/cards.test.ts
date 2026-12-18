@@ -7,7 +7,7 @@ import {
   MAX_CARD_VALUE,
   MIN_CARD_VALUE,
   SUITS
-} from "../../src/domain/cards.ts";
+} from "../../src/services/game/cards.ts";
 
 test("accepts values from 1 through 12", () => {
   assert.deepEqual(createCard("oros", MIN_CARD_VALUE), { suit: "oros", value: 1 });

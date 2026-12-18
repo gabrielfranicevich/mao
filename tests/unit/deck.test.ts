@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DECK_SIZE } from "../../src/domain/cards.ts";
-import { availableCardCount, createDeck, drawCard, returnCard } from "../../src/domain/deck.ts";
+import { DECK_SIZE } from "../../src/services/game/cards.ts";
+import { availableCardCount, createDeck, drawCard, returnCard } from "../../src/services/game/deck.ts";
 
 test("random mode draws a card from the Spanish deck", () => {
   assert.deepEqual(drawCard(createDeck("random", () => 0)), { suit: "oros", value: 1 });

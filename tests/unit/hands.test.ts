@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { availableCardCount, createDeck } from "../../src/domain/deck.ts";
-import { drawHand, drawIntoHand, removeFromHand, returnHandCard } from "../../src/domain/hands.ts";
-import { createPlayer } from "../../src/domain/models.ts";
+import { availableCardCount, createDeck } from "../../src/services/game/deck.ts";
+import { drawHand, drawIntoHand, removeFromHand, returnHandCard } from "../../src/services/game/hands.ts";
+import { createPlayer } from "../../src/services/game/models.ts";
 
 test("deals a hand with the requested number of cards", () => {
   const deck = createDeck("non-repeating", () => 0);

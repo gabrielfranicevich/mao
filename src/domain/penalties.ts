@@ -127,6 +127,14 @@ export function resolvePenaltyProposal(
   }
 
   if (proposal.reservedCard) {
+    if (
+      game.tableCard.suit === proposal.reservedCard.suit &&
+      game.tableCard.value === proposal.reservedCard.value &&
+      game.tableHistory.length > 1
+    ) {
+      game.tableHistory.pop();
+      game.tableCard = game.tableHistory[game.tableHistory.length - 1]!;
+    }
     target.hand.push(proposal.reservedCard);
     delete game.lastPlayedCards[proposal.targetPlayerId];
   }

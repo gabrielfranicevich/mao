@@ -44,6 +44,34 @@ test("recovers the reserved recently played card when accepted", () => {
   assert.equal(proposal.status, "applied");
 });
 
+
+test("restores the previous table card when the current card is recovered", () => {
+  const game = makeGame();
+  const neutral = game.tableCard;
+  const played = game.players[1]!.hand[0]!;
+  playCard(game, "p2", played);
+
+  const proposal = proposePenalty(game, "p1", "p2", 1, true);
+  votePenaltyProposal(game, proposal.id, "p1", true);
+  votePenaltyProposal(game, proposal.id, "p2", true);
+
+  assert.deepEqual(game.tableCard, neutral);
+  assert.deepEqual(game.tableHistory, [neutral]);
+  assert.ok(game.players[1]!.hand.some((card) => card.suit === played.suit && card.value === played.value));
+});
+
+test("keeps the table unchanged when recovery is rejected", () => {
+  const game = makeGame();
+  const played = game.players[1]!.hand[0]!;
+  playCard(game, "p2", played);
+  const proposal = proposePenalty(game, "p1", "p2", 1, true);
+
+  votePenaltyProposal(game, proposal.id, "p1", false);
+
+  assert.deepEqual(game.tableCard, played);
+  assert.equal(game.tableHistory.length, 2);
+});
+
 test("does not resolve rejected or pending proposals", () => {
   const game = makeGame();
   const proposal = proposePenalty(game, "p1", "p2", 1);

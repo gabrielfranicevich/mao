@@ -309,6 +309,10 @@ Jugador 2</textarea>
         returnSection.append(node("h3", "Proponer devolución de cartas"));
         const returnForm = node("form");
         const returnProposer = playerSelect(game.players, "proposerId");
+        if (sessionToken && currentPlayer) {
+          returnProposer.value = currentPlayer.id;
+          returnProposer.disabled = true;
+        }
         const returnTarget = playerSelect(game.players, "targetPlayerId");
         const percentage = node("input");
         percentage.type = "number";
@@ -663,6 +667,7 @@ export async function createApp(options = {}) {
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
+    let viewerId = null;
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);
       if (!player) return reply.code(401).send({ error: "A valid guest session is required" });

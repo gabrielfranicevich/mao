@@ -143,7 +143,7 @@ test("creates rooms, joins with guest sessions, and starts games", async () => {
   assert.equal(allowed.status, 200);
 });
 
-test("serves the unstyled playable game page", async () => {
+test("serves the unstyled game page and browser entry point", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
@@ -151,12 +151,23 @@ test("serves the unstyled playable game page", async () => {
   assert.match(body, /<h1>Mao<\/h1>/);
   assert.match(body, /id="room-create-form"/);
   assert.match(body, /id="room-join-form"/);
-  assert.match(body, /localStorage.getItem/);
   assert.match(body, /id="game-form"/);
-  assert.match(body, /Carta actual/);
-  assert.match(body, /Proponer penalización/);
-  assert.match(body, /Finalizar partida/);
+  assert.match(body, /<script type="module" src="\/main\.ts"><\/script>/);
+  assert.doesNotMatch(body, /localStorage|getSessionToken|Carta actual|Proponer penalización|Finalizar partida/);
   assert.doesNotMatch(body, /<style|\.css/);
+
+  const mainResponse = await fetch(`${baseUrl}/main.ts`);
+  const main = await mainResponse.text();
+  assert.equal(mainResponse.status, 200);
+  assert.match(main, /getSessionToken/);
+  assert.match(main, /Carta actual/);
+  assert.match(main, /Proponer penalización/);
+  assert.match(main, /Finalizar partida/);
+
+  const sessionResponse = await fetch(`${baseUrl}/hooks/useSession.ts`);
+  const session = await sessionResponse.text();
+  assert.equal(sessionResponse.status, 200);
+  assert.match(session, /localStorage\.getItem/);
 });
 
 test("creates and retrieves a game", async () => {
@@ -250,14 +261,38 @@ test("rejects invalid game setup and unknown routes", async () => {
   assert.equal(missing.status, 404);
 });
 
-test("serves syntactically valid browser JavaScript", async () => {
-  const response = await fetch(baseUrl);
-  const body = await response.text();
-  const scriptStart = body.indexOf('<script type="module">') + '<script type="module">'.length;
-  const scriptEnd = body.indexOf('</script>', scriptStart);
-  const script = body.slice(scriptStart, scriptEnd);
+test("serves syntactically valid browser modules", async () => {
+  const modulePaths = [
+    "/main.ts",
+    "/components/dom.ts",
+    "/components/player-select.ts",
+    "/data/cards.ts",
+    "/hooks/useSession.ts",
+    "/utils/api.ts"
+  ];
+  const modules = new Map();
 
-  assert.ok(script);
-  assert.doesNotThrow(() => new Script(script));
-  assert.ok(script.includes('percentage.value = ""'));
+  for (const path of modulePaths) {
+    const response = await fetch(baseUrl + path);
+    const source = await response.text();
+
+    assert.equal(response.status, 200, `Failed to serve ${path}`);
+    assert.match(response.headers.get("content-type") ?? "", /javascript/);
+
+    const imports = [...source.matchAll(/from\s+["']([^"']+)["']/g)].map((match) => match[1]);
+    for (const specifier of imports) {
+      const resolvedPath = new URL(specifier, `http://localhost${path}`).pathname;
+      assert.ok(modulePaths.includes(resolvedPath), `${path} imports unavailable module ${specifier}`);
+    }
+
+    const executableSource = source
+      .replace(/^import\s+.*?;\s*$/gm, "")
+      .replace(/^export\s+(?=(?:const|function|class)\b)/gm, "");
+
+    assert.doesNotThrow(() => new Script(executableSource), path);
+    modules.set(path, source);
+  }
+
+  assert.ok(modules.get("/main.ts").includes('percentage.value = ""'));
+  assert.match(modules.get("/hooks/useSession.ts"), /localStorage\.getItem/);
 });

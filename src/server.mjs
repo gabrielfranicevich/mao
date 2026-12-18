@@ -684,7 +684,7 @@ export async function createApp(options = {}) {
         if (database) {
           game = await updateGameTransaction(database.pool, game.id, (current) => {
             executeAction(current, parsed.data);
-          });
+          }, parsed.data);
           games.set(game.id, game);
         } else {
           executeAction(game, parsed.data);

@@ -83,7 +83,7 @@ Jugador 2</textarea>
       let currentGame = null;
       let currentRoom = null;
       let currentPlayer = null;
-      let sessionToken = sessionStorage.getItem("mao-session-token");
+      let sessionToken = localStorage.getItem("mao-session-token");
 
       function node(tag, content) {
         const element = document.createElement(tag);
@@ -242,7 +242,7 @@ Jugador 2</textarea>
 
         for (const player of game.players) {
           const section = node("section");
-          section.append(node("h4", player.name + " (" + player.hand.length + " cartas)"));
+          section.append(node("h4", player.name + " (" + (player.handCount ?? player.hand.length) + " cartas)"));
           const hand = node("ul");
 
           for (const card of player.hand) {
@@ -270,6 +270,10 @@ Jugador 2</textarea>
         penaltySection.append(node("h3", "Proponer penalización"));
         const penaltyForm = node("form");
         const penaltyProposer = playerSelect(game.players, "proposerId");
+        if (sessionToken && currentPlayer) {
+          penaltyProposer.value = currentPlayer.id;
+          penaltyProposer.disabled = true;
+        }
         const penaltyTarget = playerSelect(game.players, "targetPlayerId");
         const penaltyCount = node("input");
         penaltyCount.type = "number";
@@ -351,7 +355,10 @@ Jugador 2</textarea>
               ? [proposal.proposerId, proposal.targetPlayerId]
               : game.players.map((player) => player.id);
 
-            for (const voterId of eligible) {
+            const voters = sessionToken && currentPlayer
+              ? eligible.filter((id) => id === currentPlayer.id)
+              : eligible;
+            for (const voterId of voters) {
               if (Object.hasOwn(proposal.votes, voterId)) continue;
               const voter = game.players.find((player) => player.id === voterId);
               for (const approve of [true, false]) {
@@ -374,6 +381,10 @@ Jugador 2</textarea>
 
         const finishForm = node("form");
         const finishPlayer = playerSelect(game.players, "playerId");
+        if (sessionToken && currentPlayer) {
+          finishPlayer.value = currentPlayer.id;
+          finishPlayer.disabled = true;
+        }
         const finish = node("button", "Finalizar partida");
         finish.type = "submit";
         finishForm.append(node("label", "Finaliza "), finishPlayer, finish);
@@ -465,7 +476,7 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("finish"), playerId: z.string().min(1) }).strict()
 ]);
 
-function serializeGame(game) {
+function serializeGame(game, viewerId = null) {
   return {
     id: game.id,
     status: game.status,
@@ -474,7 +485,8 @@ function serializeGame(game) {
     players: game.players.map((player) => ({
       id: player.id,
       name: player.name,
-      hand: player.hand
+      hand: viewerId === null || player.id === viewerId ? player.hand : [],
+      handCount: player.hand.length
     })),
     proposals: game.proposals
   };
@@ -578,7 +590,7 @@ export async function createApp(options = {}) {
     const gameId = await roomService.getGameId(room.id);
     const game = gameId ? (database ? await loadGame(database.pool, gameId) : games.get(gameId)) : null;
     if (game) games.set(game.id, game);
-    return { room, game: game ? serializeGame(game) : null, player };
+    return { room, game: game ? serializeGame(game, player.id) : null, player };
   });
 
   app.post("/api/rooms/:id/start", async (request, reply) => {
@@ -596,7 +608,7 @@ export async function createApp(options = {}) {
       games.set(game.id, game);
       if (database) await persistGame(database.db, game, room.id);
       else await roomService.attachGame(room.id, game.id);
-      return reply.code(201).send({ room: activeRoom, game: serializeGame(game) });
+      return reply.code(201).send({ room: activeRoom, game: serializeGame(game, player.id) });
     } catch (error) {
       return reply.code(409).send({ error: error.message });
     }
@@ -628,14 +640,16 @@ export async function createApp(options = {}) {
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
+    let viewerId = null;
     if (roomId) {
       const player = await roomService.authenticate(request.headers.authorization);
       if (!player) return reply.code(401).send({ error: "A valid guest session is required" });
       if (!(await roomService.isMember(roomId, player.id))) {
         return reply.code(403).send({ error: "Player does not belong to this room" });
       }
+      viewerId = player.id;
     }
-    return serializeGame(game);
+    return serializeGame(game, viewerId);
   });
 
   app.post("/api/games/:id/actions", async (request, reply) => {
@@ -657,6 +671,7 @@ export async function createApp(options = {}) {
       }
       const actorId = parsed.data.playerId ?? parsed.data.proposerId ?? parsed.data.voterId;
       if (actorId !== player.id) return reply.code(403).send({ error: "Cannot act as another player" });
+      viewerId = player.id;
     }
 
     try {
@@ -669,7 +684,7 @@ export async function createApp(options = {}) {
         } else {
           executeAction(game, parsed.data);
         }
-        return serializeGame(game);
+        return serializeGame(game, viewerId);
       });
     } catch (error) {
       return reply.code(422).send({ error: error.message });

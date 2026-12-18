@@ -7,7 +7,7 @@ import {
   proposeCardReturn,
   voteCardReturnProposal,
   resolveCardReturnProposal
-} from "../../src/services/game/returns.ts";
+} from "../../src/services/mercy/mercy.ts";
 
 function makeGame(random = () => 0) {
   const game = createGame({

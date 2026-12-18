@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
 import { drawIntoHand } from "../../src/services/cards/hands.ts";
-import { proposeCardReturn, voteCardReturnProposal } from "../../src/services/game/returns.ts";
+import { proposeCardReturn, voteCardReturnProposal } from "../../src/services/mercy/mercy.ts";
 
 function makeGame() {
   const game = createGame({

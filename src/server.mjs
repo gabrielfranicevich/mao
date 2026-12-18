@@ -4,7 +4,7 @@ import { initializeDatabase, loadGame, loadGames, persistGame, updateGameTransac
 import { RoomService } from "./server/room-service.ts";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { dirname, resolve } from "node:path";
+import { dirname, extname, resolve, sep } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createGame } from "./domain/game.ts";
 import { drawCardForPlayer, playCard } from "./domain/actions.ts";
@@ -226,7 +226,7 @@ export async function createApp(options = {}) {
     });
   }
 
-  app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(await readFile(resolve(projectDirectory, "index.html"), "utf8")));
+  app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(await readFile(resolve(projectDirectory, "dist/index.html"), "utf8")));
   app.get("/main.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "main.ts"), "utf8")));
   app.get("/components/dom.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "components/dom.ts"), "utf8")));
   app.get("/components/player-select.ts", async (_request, reply) => reply.type("text/javascript; charset=utf-8").send(await readFile(resolve(sourceDirectory, "components/player-select.ts"), "utf8")));
@@ -389,6 +389,27 @@ export async function createApp(options = {}) {
     }
   });
 
+  app.get("/*", async (request, reply) => {
+    const webRoot = resolve(projectDirectory, "dist");
+    const pathname = decodeURIComponent(new URL(request.url, "http://localhost").pathname);
+    const filePath = resolve(webRoot, "." + pathname);
+    if (!filePath.startsWith(webRoot + sep)) return reply.code(404).send({ error: "Not found" });
+    try {
+      const content = await readFile(filePath);
+      const contentTypes = {
+        ".html": "text/html; charset=utf-8",
+        ".js": "text/javascript; charset=utf-8",
+        ".mjs": "text/javascript; charset=utf-8",
+        ".css": "text/css; charset=utf-8",
+        ".svg": "image/svg+xml",
+        ".png": "image/png",
+        ".ico": "image/x-icon"
+      };
+      return reply.type(contentTypes[extname(filePath)] ?? "application/octet-stream").send(content);
+    } catch {
+      return reply.code(404).send({ error: "Not found" });
+    }
+  });
   app.setNotFoundHandler((_request, reply) => reply.code(404).send({ error: "Not found" }));
   app.setErrorHandler((error, _request, reply) => {
     const status = error.statusCode === 413 ? 413 : 500;

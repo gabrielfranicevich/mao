@@ -39,6 +39,72 @@ async function act(gameId, action) {
   return { response, game: await response.json() };
 }
 
+
+test("creates rooms, joins with guest sessions, and starts games", async () => {
+  const createdResponse = await fetch(`${baseUrl}/api/rooms`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Host",
+      config: { deckMode: "non-repeating", initialHandSize: 3 }
+    })
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.room.status, "waiting");
+  assert.equal(created.room.players.length, 1);
+  assert.ok(created.token);
+
+  const unauthorized = await fetch(`${baseUrl}/api/rooms/${created.room.id}`);
+  assert.equal(unauthorized.status, 401);
+
+  const joinedResponse = await fetch(`${baseUrl}/api/rooms/${created.room.code}/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Guest" })
+  });
+  assert.equal(joinedResponse.status, 200);
+  const joined = await joinedResponse.json();
+
+  const roomResponse = await fetch(`${baseUrl}/api/rooms/${created.room.id}`, {
+    headers: { authorization: `Bearer ${created.token}` }
+  });
+  const roomState = await roomResponse.json();
+  assert.equal(roomState.room.players.length, 2);
+  assert.equal(roomState.game, null);
+
+  const startResponse = await fetch(`${baseUrl}/api/rooms/${created.room.id}/start`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${created.token}` }
+  });
+  assert.equal(startResponse.status, 201);
+  const started = await startResponse.json();
+  assert.equal(started.room.status, "active");
+  assert.ok(started.game.tableCard);
+  assert.deepEqual(started.game.players.map((player) => player.hand.length), [3, 3]);
+
+  const card = started.game.players[1].hand[0];
+  const forbidden = await fetch(`${baseUrl}/api/games/${started.game.id}/actions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${created.token}`
+    },
+    body: JSON.stringify({ type: "play-card", playerId: joined.player.id, card })
+  });
+  assert.equal(forbidden.status, 403);
+
+  const allowed = await fetch(`${baseUrl}/api/games/${started.game.id}/actions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${joined.token}`
+    },
+    body: JSON.stringify({ type: "play-card", playerId: joined.player.id, card })
+  });
+  assert.equal(allowed.status, 200);
+});
+
 test("serves the unstyled playable game page", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();

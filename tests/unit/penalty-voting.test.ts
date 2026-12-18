@@ -22,7 +22,7 @@ test("requires both proposer and target to approve a penalty", () => {
   assert.equal(proposal.status, "pending");
 
   votePenaltyProposal(game, proposal.id, "p2", true);
-  assert.equal(proposal.status, "accepted");
+  assert.equal(proposal.status, "applied");
 });
 
 test("rejects a penalty when either required voter declines", () => {

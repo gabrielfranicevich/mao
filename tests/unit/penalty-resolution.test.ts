@@ -26,8 +26,6 @@ test("resolves an accepted penalty by drawing the requested number of cards", ()
 
   votePenaltyProposal(game, proposal.id, "p1", true);
   votePenaltyProposal(game, proposal.id, "p2", true);
-  resolvePenaltyProposal(game, proposal.id);
-
   assert.equal(target.hand.length, before + 3);
   assert.equal(proposal.status, "applied");
 });
@@ -41,8 +39,6 @@ test("recovers the reserved recently played card when accepted", () => {
 
   votePenaltyProposal(game, proposal.id, "p1", true);
   votePenaltyProposal(game, proposal.id, "p2", true);
-  resolvePenaltyProposal(game, proposal.id);
-
   assert.equal(target.hand.some((held) => held.suit === card.suit && held.value === card.value), true);
   assert.equal(game.lastPlayedCards.p2, undefined);
   assert.equal(proposal.status, "applied");

@@ -101,6 +101,7 @@ export function votePenaltyProposal(
     proposal.votes[proposal.targetPlayerId] === true
   ) {
     proposal.status = "accepted";
+    resolvePenaltyProposal(game, proposal.id);
   }
 
   return proposal;

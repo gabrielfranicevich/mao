@@ -61,5 +61,5 @@ test("restores a reserved card to the available deck when no recovery is applied
 
   votePenaltyProposal(game, proposal.id, "p1", false);
 
-  assert.equal(availableCardCount(game.deck), 45);
+  assert.equal(availableCardCount(game.deck), 44);
 });

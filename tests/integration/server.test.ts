@@ -51,6 +51,7 @@ test("serves the unstyled playable game page", async () => {
   assert.equal(response.status, 200);
   assert.match(body, /<h1>Mao<\/h1>/);
   assert.match(body, /id="game-form"/);
+  assert.match(body, /Carta actual/);
   assert.match(body, /Proponer penalización/);
   assert.match(body, /Finalizar partida/);
   assert.doesNotMatch(body, /<style|\.css/);

@@ -40,6 +40,37 @@ async function act(gameId, action) {
 }
 
 
+
+test("restores persisted games after creating a new server instance", async () => {
+  if (!process.env.DATABASE_URL) return;
+  const game = await createTestGame();
+  const restarted = await createApp();
+  await restarted.listen({ port: 0, host: "127.0.0.1" });
+  try {
+    const address = restarted.server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/games/${game.id}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), game);
+  } finally {
+    await restarted.close();
+  }
+});
+
+test("serializes concurrent actions against persisted game state", async () => {
+  if (!process.env.DATABASE_URL) return;
+  const game = await createTestGame();
+  const first = game.players[0].hand[0];
+  const second = game.players[1].hand[0];
+  const results = await Promise.all([
+    act(game.id, { type: "play-card", playerId: "p1", card: first }),
+    act(game.id, { type: "play-card", playerId: "p2", card: second })
+  ]);
+  assert.deepEqual(results.map((result) => result.response.status), [200, 200]);
+  const response = await fetch(`${baseUrl}/api/games/${game.id}`);
+  const updated = await response.json();
+  assert.deepEqual(updated.players.map((player) => player.hand.length), [1, 1]);
+});
+
 test("creates rooms, joins with guest sessions, and starts games", async () => {
   const createdResponse = await fetch(`${baseUrl}/api/rooms`, {
     method: "POST",
@@ -111,6 +142,8 @@ test("serves the unstyled playable game page", async () => {
 
   assert.equal(response.status, 200);
   assert.match(body, /<h1>Mao<\/h1>/);
+  assert.match(body, /id="room-create-form"/);
+  assert.match(body, /id="room-join-form"/);
   assert.match(body, /id="game-form"/);
   assert.match(body, /Carta actual/);
   assert.match(body, /Proponer penalización/);

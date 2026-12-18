@@ -23,6 +23,7 @@ test("creates a game and deals five cards to each player by default", () => {
   assert.equal(game.config.initialHandSize, DEFAULT_INITIAL_HAND_SIZE);
   assert.deepEqual(game.players.map((player) => player.hand.length), [5, 5]);
   assert.equal(availableCardCount(game.deck), DECK_SIZE - 10);
+  assert.ok(game.tableCard);
 });
 
 test("supports a configured initial hand size", () => {

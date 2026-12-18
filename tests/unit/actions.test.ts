@@ -20,6 +20,7 @@ test("allows any player to play a card from their hand", () => {
   assert.deepEqual(playCard(game, "p1", card), card);
   assert.equal(game.players[0]!.hand.length, 1);
   assert.equal(availableCardCount(game.deck), 45);
+  assert.deepEqual(game.tableCard, card);
   assert.deepEqual(game.lastPlayedCards.p1, card);
 });
 

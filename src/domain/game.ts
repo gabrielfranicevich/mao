@@ -1,5 +1,5 @@
 import type { Card } from "./cards.ts";
-import { createDeck, type Deck } from "./deck.ts";
+import { createDeck, drawCard, returnCard, type Deck } from "./deck.ts";
 import { drawIntoHand } from "./hands.ts";
 import { createPlayer, type Player, type PlayerIdentity, type DeckMode } from "./models.ts";
 import { defaultRandomSource, type RandomSource } from "./random.ts";
@@ -23,6 +23,10 @@ export interface GameState {
   readonly id: string;
   readonly players: Player[];
   readonly deck: Deck;
+  tableCard: Card;
+  tableHistory: { card: Card; playerId: string | null; playId: string | null }[];
+  tableCardPlayerId: string | null;
+  lastPlayedPlayIds: Record<string, string>;
   readonly config: {
     readonly deckMode: DeckMode;
     readonly initialHandSize: number;
@@ -40,6 +44,7 @@ export interface PenaltyProposal {
   readonly count: number;
   readonly recoverPlayedCard: boolean;
   readonly reservedCard?: Card;
+  readonly reservedPlayId?: string;
   votes: Record<string, boolean>;
   status: "pending" | "accepted" | "rejected" | "applied";
 }
@@ -88,6 +93,8 @@ export function createGame(setup: GameSetup): GameState {
 
   const deckMode = setup.config.deckMode;
   const deck = createDeck(deckMode, setup.random ?? defaultRandomSource);
+  const tableCard = drawCard(deck);
+  returnCard(deck, tableCard);
 
   for (const player of players) {
     drawIntoHand(deck, player, initialHandSize);
@@ -97,6 +104,10 @@ export function createGame(setup: GameSetup): GameState {
     id,
     players,
     deck,
+    tableCard,
+    tableHistory: [{ card: tableCard, playerId: null, playId: null }],
+    tableCardPlayerId: null,
+    lastPlayedPlayIds: {},
     config: {
       deckMode,
       initialHandSize

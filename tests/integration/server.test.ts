@@ -3,13 +3,12 @@ import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
 import { Script } from "node:vm";
 
-const server = createApp();
+process.env.MAO_ENABLE_DIRECT_GAMES = "true";
 
-await new Promise((resolve) => {
-  server.listen(0, "127.0.0.1", resolve);
-});
+const server = await createApp();
+await server.listen({ port: 0, host: "127.0.0.1" });
 
-const address = server.address();
+const address = server.server.address();
 
 if (!address || typeof address === "string") {
   throw new Error("Test server did not bind to a TCP port");
@@ -18,9 +17,7 @@ if (!address || typeof address === "string") {
 const baseUrl = `http://127.0.0.1:${address.port}`;
 
 after(async () => {
-  await new Promise((resolve, reject) => {
-    server.close((error) => error ? reject(error) : resolve());
-  });
+  await server.close();
 });
 
 async function createTestGame(initialHandSize = 2) {
@@ -44,13 +41,119 @@ async function act(gameId, action) {
   return { response, game: await response.json() };
 }
 
+
+
+test("restores persisted games after creating a new server instance", async () => {
+  if (!process.env.DATABASE_URL) return;
+  const game = await createTestGame();
+  const restarted = await createApp();
+  await restarted.listen({ port: 0, host: "127.0.0.1" });
+  try {
+    const address = restarted.server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/games/${game.id}`);
+    assert.equal(response.status, 200);
+    assert.deepEqual(await response.json(), game);
+  } finally {
+    await restarted.close();
+  }
+});
+
+test("serializes concurrent actions against persisted game state", async () => {
+  if (!process.env.DATABASE_URL) return;
+  const game = await createTestGame();
+  const first = game.players[0].hand[0];
+  const second = game.players[1].hand[0];
+  const results = await Promise.all([
+    act(game.id, { type: "play-card", playerId: "p1", card: first }),
+    act(game.id, { type: "play-card", playerId: "p2", card: second })
+  ]);
+  assert.deepEqual(results.map((result) => result.response.status), [200, 200]);
+  const response = await fetch(`${baseUrl}/api/games/${game.id}`);
+  const updated = await response.json();
+  assert.deepEqual(updated.players.map((player) => player.hand.length), [1, 1]);
+});
+
+test("creates rooms, joins with guest sessions, and starts games", async () => {
+  const createdResponse = await fetch(`${baseUrl}/api/rooms`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Host",
+      config: { deckMode: "non-repeating", initialHandSize: 3 }
+    })
+  });
+  assert.equal(createdResponse.status, 201);
+  const created = await createdResponse.json();
+  assert.equal(created.room.status, "waiting");
+  assert.equal(created.room.players.length, 1);
+  assert.ok(created.token);
+
+  const unauthorized = await fetch(`${baseUrl}/api/rooms/${created.room.id}`);
+  assert.equal(unauthorized.status, 401);
+
+  const joinedResponse = await fetch(`${baseUrl}/api/rooms/${created.room.code}/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Guest" })
+  });
+  assert.equal(joinedResponse.status, 200);
+  const joined = await joinedResponse.json();
+
+  const roomResponse = await fetch(`${baseUrl}/api/rooms/${created.room.id}`, {
+    headers: { authorization: `Bearer ${created.token}` }
+  });
+  const roomState = await roomResponse.json();
+  assert.equal(roomState.room.players.length, 2);
+  assert.equal(roomState.game, null);
+
+  const startResponse = await fetch(`${baseUrl}/api/rooms/${created.room.id}/start`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${created.token}` }
+  });
+  assert.equal(startResponse.status, 201);
+  const started = await startResponse.json();
+  assert.equal(started.room.status, "active");
+  assert.ok(started.game.tableCard);
+  assert.deepEqual(started.game.players.map((player) => player.handCount), [3, 3]);
+  assert.equal(started.game.players[1].hand.length, 0);
+
+  const guestGameResponse = await fetch(baseUrl + "/api/games/" + started.game.id, {
+    headers: { authorization: "Bearer " + joined.token }
+  });
+  const guestGame = await guestGameResponse.json();
+  const card = guestGame.players[1].hand[0];
+  const forbidden = await fetch(`${baseUrl}/api/games/${started.game.id}/actions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${created.token}`
+    },
+    body: JSON.stringify({ type: "play-card", playerId: joined.player.id, card })
+  });
+  assert.equal(forbidden.status, 403);
+
+  const allowed = await fetch(`${baseUrl}/api/games/${started.game.id}/actions`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/json",
+      authorization: `Bearer ${joined.token}`
+    },
+    body: JSON.stringify({ type: "play-card", playerId: joined.player.id, card })
+  });
+  assert.equal(allowed.status, 200);
+});
+
 test("serves the unstyled playable game page", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
   assert.equal(response.status, 200);
   assert.match(body, /<h1>Mao<\/h1>/);
+  assert.match(body, /id="room-create-form"/);
+  assert.match(body, /id="room-join-form"/);
+  assert.match(body, /localStorage.getItem/);
   assert.match(body, /id="game-form"/);
+  assert.match(body, /Carta actual/);
   assert.match(body, /Proponer penalización/);
   assert.match(body, /Finalizar partida/);
   assert.doesNotMatch(body, /<style|\.css/);

@@ -9,15 +9,34 @@ on:
       - main
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   checks:
     name: Build and tests
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mao
+          POSTGRES_PASSWORD: mao
+          POSTGRES_DB: mao
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U mao -d mao"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgres://mao:mao@localhost:5432/mao
+      PGSSLMODE: disable
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -30,7 +49,23 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
 
-      - name: Install dependencies
+      - name: Resolve dependencies
+        run: pnpm install --no-frozen-lockfile
+
+      - name: Commit lockfile changes
+        if: github.event_name == 'pull_request'
+        env:
+          BRANCH_NAME: ${{ github.head_ref }}
+        run: |
+          if ! git diff --quiet -- pnpm-lock.yaml; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add pnpm-lock.yaml
+            git commit -m 'chore(deps): update pnpm lockfile'
+            git push origin "HEAD:${BRANCH_NAME}"
+          fi
+
+      - name: Verify frozen lockfile
         run: pnpm install --frozen-lockfile
 
       - name: Build

@@ -401,65 +401,6 @@ Jugador 2</textarea>
   </body>
 </html>`;
 
-async function readJson(request) {
-  const chunks = [];
-  let size = 0;
-
-  for await (const chunk of request) {
-    size += chunk.length;
-    if (size > 65536) throw new RangeError("Request body is too large");
-    chunks.push(chunk);
-  }
-
-  return JSON.parse(Buffer.concat(chunks).toString("utf8"));
-}
-
-function serializeGame(game) {
-  return {
-    id: game.id,
-    status: game.status,
-    config: game.config,
-    tableCard: game.tableCard,
-    players: game.players.map((player) => ({
-      id: player.id,
-      name: player.name,
-      hand: player.hand
-    })),
-    proposals: game.proposals
-  };
-}
-
-function sendJson(response, status, body) {
-  response.writeHead(status, { "content-type": "application/json; charset=utf-8" });
-  response.end(JSON.stringify(body));
-}
-
-function executeAction(game, body) {
-  switch (body.type) {
-    case "play-card":
-      playCard(game, body.playerId, body.card);
-      break;
-    case "propose-penalty":
-      proposePenalty(game, body.proposerId, body.targetPlayerId, body.count, body.recoverPlayedCard);
-      break;
-    case "vote-penalty":
-      votePenaltyProposal(game, body.proposalId, body.voterId, body.approve);
-      break;
-    case "propose-card-return":
-      proposeCardReturn(game, body.proposerId, body.targetPlayerId, body.percentage);
-      break;
-    case "vote-card-return":
-      voteCardReturnProposal(game, body.proposalId, body.voterId, body.approve);
-      break;
-    case "finish":
-      finishGame(game, body.playerId);
-      break;
-    default:
-      throw new TypeError("Unknown game action");
-  }
-}
-
-
 const cardSchema = z.object({
   suit: z.enum(["oros", "copas", "espadas", "bastos"]),
   value: z.number().int().min(1).max(12)

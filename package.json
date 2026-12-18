@@ -3,14 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit"
+  "packageManager": "pnpm@9.15.4",
+  "engines": {
+    "node": ">=22.16.0"
   },
-  "devDependencies": {
-    "@types/node": "^22.10.0",
-    "typescript": "^5.7.2",
-    "vitest": "^2.1.8"
+  "scripts": {
+    "build": "node --check src/server.mjs && node --experimental-strip-types --check src/domain/cards.ts",
+    "start": "node src/server.mjs",
+    "test": "node --experimental-strip-types --test tests/unit/cards.test.ts tests/integration/server.test.ts"
   }
 }

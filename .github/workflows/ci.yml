@@ -12,29 +12,24 @@ permissions:
   contents: read
 
 jobs:
-  rust:
-    name: Rust checks
+  checks:
+    name: TypeScript checks
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Rust
-        uses: dtolnay/rust-toolchain@stable
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
         with:
-          components: clippy, rustfmt
+          node-version: 22
+          cache: npm
 
-      - name: Cache
-        uses: Swatinem/rust-cache@v2
+      - name: Install dependencies
+        run: npm install
 
-      - name: Check formatting
-        run: cargo fmt --all -- --check
-
-      - name: Check compilation
-        run: cargo check --all-targets
+      - name: Typecheck
+        run: npm run typecheck
 
       - name: Run tests
-        run: cargo test --all-targets
-
-      - name: Run Clippy
-        run: cargo clippy --all-targets -- -D warnings
+        run: npm test

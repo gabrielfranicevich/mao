@@ -1,91 +1,68 @@
 import React, { useState } from "react";
 
-export function ProposalPanel({ game, currentPlayerId, onAction }) {
-  const [penaltyTarget, setPenaltyTarget] = useState("");
+export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, actionMode, onCancel }) {
   const [penaltyCount, setPenaltyCount] = useState(1);
   const [recoverPlayedCard, setRecoverPlayedCard] = useState(false);
-  const [returnTarget, setReturnTarget] = useState("");
   const [percentage, setPercentage] = useState("");
-
-  const otherPlayers = game.players.filter((player) => player.id !== currentPlayerId);
-  const minimumHandSize = game.config.initialHandSize * 2;
-  const eligibleTargets = game.players.filter((player) => player.handCount > minimumHandSize);
 
   function proposePenalty(event) {
     event.preventDefault();
-    if (!penaltyTarget) return;
+    if (!targetPlayer) return;
     onAction({
       type: "propose-penalty",
       proposerId: currentPlayerId,
-      targetPlayerId: penaltyTarget,
+      targetPlayerId: targetPlayer.id,
       count: Number(penaltyCount),
       recoverPlayedCard
     });
+    onCancel();
   }
 
   function proposeReturn(event) {
     event.preventDefault();
-    if (!returnTarget || percentage === "") return;
+    if (!targetPlayer || percentage === "") return;
     onAction({
       type: "propose-card-return",
       proposerId: currentPlayerId,
-      targetPlayerId: returnTarget,
+      targetPlayerId: targetPlayer.id,
       percentage: Number(percentage)
     });
+    onCancel();
   }
 
   return (
     <section aria-labelledby="proposals-heading">
-      <h2 id="proposals-heading">Propuestas</h2>
-      <section>
-        <h3>Proponer penalización</h3>
-        <form onSubmit={proposePenalty}>
-          <p>
-            <label>
-              Jugador penalizado
-              <select value={penaltyTarget} onChange={(event) => setPenaltyTarget(event.target.value)} required>
-                <option value="">Elegir jugador</option>
-                {otherPlayers.map((player) => <option key={player.id} value={player.id}>{player.name}</option>)}
-              </select>
-            </label>
-          </p>
-          <p>
+      {actionMode === "penalty" && targetPlayer && (
+        <section aria-label="Formulario de penalización">
+          <h3>Penalizar a {targetPlayer.name}</h3>
+          <form onSubmit={proposePenalty}>
             <label>
               Cantidad de cartas
               <input type="number" min="1" max="1000" value={penaltyCount} onChange={(event) => setPenaltyCount(event.target.value)} required />
             </label>
-          </p>
-          <p>
             <label>
               <input type="checkbox" checked={recoverPlayedCard} onChange={(event) => setRecoverPlayedCard(event.target.checked)} />
-              Recuperar también la última carta jugada por ese jugador, si está disponible
+              Recuperar también la última carta jugada, si está disponible
             </label>
-          </p>
-          <button type="submit" disabled={otherPlayers.length === 0}>Proponer penalización</button>
-        </form>
-      </section>
-      <section>
-        <h3>Apiadarse</h3>
-        <p>Disponible cuando un jugador tiene más de {minimumHandSize} cartas (el doble de la mano inicial).</p>
-        <form onSubmit={proposeReturn}>
-          <p>
-            <label>
-              Jugador
-              <select value={returnTarget} onChange={(event) => setReturnTarget(event.target.value)} required>
-                <option value="">Elegir jugador</option>
-                {eligibleTargets.map((player) => <option key={player.id} value={player.id}>{player.name} ({player.handCount})</option>)}
-              </select>
-            </label>
-          </p>
-          <p>
+            <button type="submit">Proponer penalización</button>
+            <button type="button" onClick={onCancel}>Cancelar</button>
+          </form>
+        </section>
+      )}
+      {actionMode === "card-return" && targetPlayer && (
+        <section aria-label="Formulario de apiadarse">
+          <h3>Apiadarse de {targetPlayer.name}</h3>
+          <form onSubmit={proposeReturn}>
             <label>
               Porcentaje de cartas a devolver
               <input type="number" min="0.01" max="100" step="any" value={percentage} onChange={(event) => setPercentage(event.target.value)} required />
             </label>
-          </p>
-          <button type="submit" disabled={eligibleTargets.length === 0}>Proponer apiadarse</button>
-        </form>
-      </section>
+            <button type="submit">Proponer apiadarse</button>
+            <button type="button" onClick={onCancel}>Cancelar</button>
+          </form>
+        </section>
+      )}
+      <h2 id="proposals-heading">Propuestas</h2>
       <section>
         <h3>Propuestas pendientes y anteriores</h3>
         {game.proposals.length === 0 ? <p>No hay propuestas.</p> : (

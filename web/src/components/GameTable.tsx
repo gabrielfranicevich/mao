@@ -7,6 +7,8 @@ import { ProposalPanel } from "./ProposalPanel";
 export function GameTable({ game, room, player, presence, onAction }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedCardIndex, setSelectedCardIndex] = useState(null);
+  const [selectedPlayerId, setSelectedPlayerId] = useState(null);
+  const [contextualAction, setContextualAction] = useState(null);
   const lastPlayer = game.players.find((candidate) => candidate.id === game.tableCardPlayerId);
   const ownHand = game.hand ?? [];
 
@@ -17,7 +19,20 @@ export function GameTable({ game, room, player, presence, onAction }) {
   }
 
   return (
-    <main>
+    <main
+      onClick={(event) => {
+        if (event.target instanceof Element && !event.target.closest("[data-player-context]")) {
+          setSelectedPlayerId(null);
+          setContextualAction(null);
+        }
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          setSelectedPlayerId(null);
+          setContextualAction(null);
+        }
+      }}
+    >
       <header>
         <h1>Mao · Sala {room.code}</h1>
         <p>Partida {game.status === "active" ? "en curso" : "finalizada"}</p>
@@ -84,10 +99,43 @@ export function GameTable({ game, room, player, presence, onAction }) {
         )}
         <p>Un toque selecciona una carta. Hacé doble click para jugarla.</p>
       </section>
-      <PlayerStatus players={game.players} presence={presence} currentPlayerId={player.id} />
+      <PlayerStatus
+        players={game.players}
+        presence={presence}
+        currentPlayerId={player.id}
+        selectedPlayerId={selectedPlayerId}
+        onSelectPlayer={(playerId) => {
+          setSelectedPlayerId(playerId);
+          setContextualAction(null);
+        }}
+      />
+      {selectedPlayerId && game.players.some((candidate) => candidate.id === selectedPlayerId) && (
+        <section data-player-context aria-label="Acciones del jugador seleccionado">
+          <h2>Acciones para {game.players.find((candidate) => candidate.id === selectedPlayerId).name}</h2>
+          {selectedPlayerId !== player.id && (
+            <>
+              <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>
+              {game.players.find((candidate) => candidate.id === selectedPlayerId).handCount > game.config.initialHandSize * 2 && (
+                <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>
+              )}
+            </>
+          )}
+          <button type="button" onClick={() => {
+            setSelectedPlayerId(null);
+            setContextualAction(null);
+          }}>Cerrar</button>
+        </section>
+      )}
       {game.status === "active" && (
         <>
-          <ProposalPanel game={game} currentPlayerId={player.id} onAction={onAction} />
+          <ProposalPanel
+            game={game}
+            currentPlayerId={player.id}
+            onAction={onAction}
+            targetPlayer={game.players.find((candidate) => candidate.id === selectedPlayerId)}
+            actionMode={contextualAction}
+            onCancel={() => setContextualAction(null)}
+          />
           <section>
             <h2>Partida</h2>
             <button type="button" onClick={() => {

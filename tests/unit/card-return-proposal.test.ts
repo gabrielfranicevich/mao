@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/domain/game.ts";
+import { drawIntoHand } from "../../src/domain/hands.ts";
 import { proposeCardReturn } from "../../src/domain/returns.ts";
 
 function makeGame(initialHandSize = 5, targetHandSize = 11) {
@@ -10,7 +11,7 @@ function makeGame(initialHandSize = 5, targetHandSize = 11) {
     config: { deckMode: "random", initialHandSize },
     random: () => 0
   });
-  game.players[1]!.hand.length = targetHandSize;
+  drawIntoHand(game.deck, game.players[1]!, targetHandSize - game.players[1]!.hand.length);
   return game;
 }
 

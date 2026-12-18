@@ -31,7 +31,7 @@ The repository is configured for Render as a Node.js web service:
 - Start command: `pnpm start`
 - Node.js: 22.16.0 or newer.
 
-The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. The root path serves a landing page; `/health` and `/api/health` return a JSON health response.
+The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. The root path serves an unstyled game setup page. It can create an in-memory game and display each player's initial hand. `/api/games` creates games, `/api/games/:id` retrieves them, and `/health` plus `/api/health` return a JSON health response.
 
 ## Test structure
 

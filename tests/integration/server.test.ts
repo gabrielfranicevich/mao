@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
 import { Script } from "node:vm";
+import { io as createSocket } from "socket.io-client";
 
 process.env.MAO_ENABLE_DIRECT_GAMES = "true";
 
@@ -295,4 +296,156 @@ test("serves syntactically valid browser modules", async () => {
 
   assert.ok(modules.get("/main.ts").includes('percentage.value = ""'));
   assert.match(modules.get("/hooks/useSession.ts"), /localStorage\.getItem/);
+});
+
+function nextSocketEvent(socket, event) {
+  return new Promise((resolve) => socket.once(event, resolve));
+}
+
+async function connectRoomSocket(socket) {
+  const connected = nextSocketEvent(socket, "connect");
+  socket.connect();
+  await connected;
+}
+
+async function connectRoomSocketFailure(socket) {
+  return new Promise((resolve) => {
+    socket.once("connect_error", resolve);
+    socket.connect();
+  });
+}
+
+async function createRealtimeRoom() {
+  const response = await fetch(`${baseUrl}/api/rooms`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      name: "Realtime Host",
+      config: { deckMode: "non-repeating", initialHandSize: 2 }
+    })
+  });
+  assert.equal(response.status, 201);
+  const host = await response.json();
+  const joinedResponse = await fetch(`${baseUrl}/api/rooms/${host.room.code}/join`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Realtime Guest" })
+  });
+  assert.equal(joinedResponse.status, 200);
+  const guest = await joinedResponse.json();
+  const startResponse = await fetch(`${baseUrl}/api/rooms/${host.room.id}/start`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${host.token}` }
+  });
+  assert.equal(startResponse.status, 201);
+  return { host, guest, game: (await startResponse.json()).game };
+}
+
+function createRealtimeSocket(roomId, token) {
+  return createSocket(baseUrl, {
+    autoConnect: false,
+    transports: ["websocket"],
+    auth: { roomId, token }
+  });
+}
+
+test("synchronizes public and private game state over authenticated room sockets", async () => {
+  const { host, guest, game } = await createRealtimeRoom();
+  const hostSocket = createRealtimeSocket(host.room.id, host.token);
+  const guestSocket = createRealtimeSocket(host.room.id, guest.token);
+
+  try {
+    const hostStatePromise = nextSocketEvent(hostSocket, "game:state");
+    await connectRoomSocket(hostSocket);
+    const hostState = await hostStatePromise;
+    assert.equal(hostState.public.id, game.id);
+    assert.equal(hostState.private.playerId, host.player.id);
+    assert.equal(hostState.private.hand.length, 2);
+    assert.ok(hostState.public.players.every((player) => !("hand" in player)));
+
+    const presencePromise = nextSocketEvent(hostSocket, "room:presence");
+    const guestStatePromise = nextSocketEvent(guestSocket, "game:state");
+    await connectRoomSocket(guestSocket);
+    const guestState = await guestStatePromise;
+    const presence = await presencePromise;
+    assert.equal(guestState.private.playerId, guest.player.id);
+    assert.equal(guestState.private.hand.length, 2);
+    assert.ok(guestState.public.players.every((player) => !("hand" in player)));
+    assert.equal(presence.players.find((player) => player.id === host.player.id).connected, true);
+    assert.equal(presence.players.find((player) => player.id === guest.player.id).connected, true);
+
+    const guestCard = guestState.private.hand[0];
+    const hostUpdatePromise = nextSocketEvent(hostSocket, "game:state");
+    const result = await guestSocket.emitWithAck("game:action", {
+      type: "play-card",
+      playerId: guest.player.id,
+      card: guestCard
+    });
+    assert.deepEqual(result, { ok: true });
+    const hostUpdate = await hostUpdatePromise;
+    assert.equal(hostUpdate.public.players.find((player) => player.id === guest.player.id).handCount, 1);
+    assert.equal(hostUpdate.public.tableCardPlayerId, guest.player.id);
+    assert.deepEqual(hostUpdate.private.hand, hostState.private.hand);
+
+    const forbidden = await hostSocket.emitWithAck("game:action", {
+      type: "play-card",
+      playerId: guest.player.id,
+      card: guestCard
+    });
+    assert.equal(forbidden.ok, false);
+    assert.match(forbidden.error, /another player/);
+
+    const disconnectedPresencePromise = nextSocketEvent(hostSocket, "room:presence");
+    guestSocket.disconnect();
+    const disconnectedPresence = await disconnectedPresencePromise;
+    assert.equal(disconnectedPresence.players.find((player) => player.id === guest.player.id).connected, false);
+
+    const recoveredStatePromise = nextSocketEvent(guestSocket, "game:state");
+    await connectRoomSocket(guestSocket);
+    const recoveredState = await recoveredStatePromise;
+    assert.equal(recoveredState.private.playerId, guest.player.id);
+    assert.equal(recoveredState.private.hand.length, 1);
+    assert.equal(recoveredState.public.tableCardPlayerId, guest.player.id);
+
+    const concurrent = await Promise.all([
+      hostSocket.emitWithAck("game:action", {
+        type: "play-card",
+        playerId: host.player.id,
+        card: hostState.private.hand[0]
+      }),
+      guestSocket.emitWithAck("game:action", {
+        type: "play-card",
+        playerId: guest.player.id,
+        card: recoveredState.private.hand[0]
+      })
+    ]);
+    assert.ok(concurrent.every((response) => response.ok));
+
+    const finalResponse = await fetch(`${baseUrl}/api/games/${game.id}`, {
+      headers: { authorization: `Bearer ${host.token}` }
+    });
+    assert.equal(finalResponse.status, 200);
+    const finalState = await finalResponse.json();
+    assert.deepEqual(finalState.players.map((player) => player.handCount), [1, 0]);
+    assert.equal(finalState.tableHistory.length, 4);
+  } finally {
+    hostSocket.disconnect();
+    guestSocket.disconnect();
+  }
+});
+
+test("rejects invalid guest tokens and sockets joining rooms they do not belong to", async () => {
+  const { host } = await createRealtimeRoom();
+  const invalid = createRealtimeSocket(host.room.id, "invalid-token");
+  const otherRoom = createRealtimeSocket("00000000-0000-4000-8000-000000000000", host.token);
+
+  try {
+    const invalidError = await connectRoomSocketFailure(invalid);
+    assert.match(invalidError.message, /Invalid|belong/);
+    const roomError = await connectRoomSocketFailure(otherRoom);
+    assert.match(roomError.message, /belong/);
+  } finally {
+    invalid.disconnect();
+    otherRoom.disconnect();
+  }
 });

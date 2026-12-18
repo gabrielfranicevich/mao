@@ -173,7 +173,7 @@ export function createApp() {
       return;
     }
 
-    const gameMatch = url.pathname.match(/^\\/api\\/games\\/([^/]+)$/);
+    const gameMatch = url.pathname.match(/^\/api\/games\/([^/]+)$/);
 
     if (request.method === "GET" && gameMatch) {
       const game = games.get(gameMatch[1]);

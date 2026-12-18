@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Mao</title>
+  </head>
+  <body>
+    <main>
+      <h1>Mao</h1>
+      <p>Partidas de Mao con baraja española.</p>
+      <section>
+        <h2>Nueva sala</h2>
+        <form id="room-create-form">
+          <label for="room-player-name">Tu nombre</label>
+          <input id="room-player-name" name="name" maxlength="64" required>
+          <label for="room-deck-mode">Modo de mazo</label>
+          <select id="room-deck-mode" name="deckMode">
+            <option value="non-repeating">Sin repetición</option>
+            <option value="random">Aleatorio</option>
+          </select>
+          <label for="room-hand-size">Cartas iniciales</label>
+          <input id="room-hand-size" name="initialHandSize" type="number" min="0" max="1000" value="5" required>
+          <button type="submit">Crear sala</button>
+        </form>
+        <h2>Unirse a una sala</h2>
+        <form id="room-join-form">
+          <label for="room-code">Código de sala</label>
+          <input id="room-code" name="code" maxlength="8" required>
+          <label for="join-player-name">Tu nombre</label>
+          <input id="join-player-name" name="name" maxlength="64" required>
+          <button type="submit">Unirse</button>
+        </form>
+      </section>
+      <section id="room" aria-live="polite">
+        <h2>Sala</h2>
+        <p>Todavía no estás en una sala.</p>
+      </section>
+      <section hidden>
+        <h2>Partida directa (modo de desarrollo)</h2>
+        <form id="game-form">
+          <label for="players">Jugadores (uno por línea)</label>
+          <textarea id="players" name="players" required>Jugador 1
+Jugador 2</textarea>
+          <label for="deck-mode">Modo de mazo</label>
+          <select id="deck-mode" name="deckMode">
+            <option value="non-repeating">Sin repetición</option>
+            <option value="random">Aleatorio</option>
+          </select>
+          <label for="hand-size">Cartas iniciales por jugador</label>
+          <input id="hand-size" name="initialHandSize" type="number" min="0" value="5" required>
+          <button type="submit">Crear partida</button>
+        </form>
+      </section>
+      <section id="game" aria-live="polite">
+        <h2>Partida</h2>
+        <p>Todavía no hay una partida abierta.</p>
+      </section>
+      <p id="message" role="status"></p>
+    </main>
+    <script type="module" src="/main.ts"></script>
+
+  </body>
+</html>

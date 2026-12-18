@@ -3,7 +3,7 @@ import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
 import { playCard } from "../../src/services/game/actions.ts";
 import { availableCardCount } from "../../src/services/cards/deck.ts";
-import { proposePenalty } from "../../src/services/game/penalties.ts";
+import { proposePenalty } from "../../src/services/penalties/penalties.ts";
 import { finishGame } from "../../src/services/game/lifecycle.ts";
 
 function makeGame() {

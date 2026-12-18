@@ -7,7 +7,7 @@ import {
   proposePenalty,
   votePenaltyProposal,
   resolvePenaltyProposal
-} from "../../src/services/game/penalties.ts";
+} from "../../src/services/penalties/penalties.ts";
 
 function makeGame() {
   return createGame({

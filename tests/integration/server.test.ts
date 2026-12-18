@@ -150,9 +150,11 @@ test("rejects invalid game setup and unknown routes", async () => {
 test("serves syntactically valid browser JavaScript", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
-  const script = body.match(/<script type="module">([\s\S]*?)<\/script>/)?.[1];
+  const scriptStart = body.indexOf('<script type="module">') + '<script type="module">'.length;
+  const scriptEnd = body.indexOf('</script>', scriptStart);
+  const script = body.slice(scriptStart, scriptEnd);
 
   assert.ok(script);
   assert.doesNotThrow(() => new Script(script));
-  assert.match(script, /percentage\.value = ""/);
+  assert.ok(script.includes('percentage.value = ""'));
 });

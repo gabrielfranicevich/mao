@@ -105,3 +105,31 @@ export function votePenaltyProposal(
 
   return proposal;
 }
+
+export function resolvePenaltyProposal(
+  game: GameState,
+  proposalId: string
+): PenaltyProposal {
+  const proposal = game.proposals.find(
+    (candidate) => candidate.id === proposalId && candidate.kind === "penalty"
+  );
+
+  if (!proposal || proposal.status !== "accepted") {
+    throw new RangeError("Accepted penalty proposal not found");
+  }
+
+  const target = getPlayer(game, proposal.targetPlayerId);
+
+  for (let index = 0; index < proposal.count; index += 1) {
+    drawIntoHand(game.deck, target);
+  }
+
+  if (proposal.reservedCard) {
+    target.hand.push(proposal.reservedCard);
+    delete game.lastPlayedCards[proposal.targetPlayerId];
+  }
+
+  proposal.status = "applied";
+
+  return proposal;
+}

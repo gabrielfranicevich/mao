@@ -41,7 +41,7 @@ export interface PenaltyProposal {
   readonly recoverPlayedCard: boolean;
   readonly reservedCard?: Card;
   votes: Record<string, boolean>;
-  status: "pending" | "accepted" | "rejected";
+  status: "pending" | "accepted" | "rejected" | "applied";
 }
 
 export interface CardReturnProposal {

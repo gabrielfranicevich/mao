@@ -1,12 +1,20 @@
-import React from "react";
+import React, { useState } from "react";
 import { cardLabel } from "../api";
 import { PlayingCard } from "./Card";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
 
 export function GameTable({ game, room, player, presence, onAction }) {
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [selectedCardIndex, setSelectedCardIndex] = useState(null);
   const lastPlayer = game.players.find((candidate) => candidate.id === game.tableCardPlayerId);
   const ownHand = game.hand ?? [];
+
+  function playCard(card, index) {
+    if (game.status !== "active") return;
+    setSelectedCardIndex(index);
+    onAction({ type: "play-card", playerId: player.id, card });
+  }
 
   return (
     <main>
@@ -21,29 +29,37 @@ export function GameTable({ game, room, player, presence, onAction }) {
       </header>
       <section aria-labelledby="table-heading">
         <h2 id="table-heading">Mesa</h2>
-        <p>Carta superior</p>
-        <p>
-          <strong>{cardLabel(game.tableCard)}</strong>
-          {" · "}
-          {lastPlayer?.name ?? "Carta inicial neutral"}
-        </p>
-        <button type="button" disabled={game.status !== "active"} onClick={() => onAction({ type: "draw-card", playerId: player.id })}>
-          Robar una carta
+        <button
+          type="button"
+          aria-expanded={historyOpen}
+          aria-controls="table-history"
+          onClick={() => setHistoryOpen((open) => !open)}
+        >
+          Carta superior: {cardLabel(game.tableCard)} · {lastPlayer?.name ?? "Carta inicial neutral"}
         </button>
-        <details>
-          <summary>Historial de cartas jugadas ({game.tableHistory.length})</summary>
-          <ol>
-            {game.tableHistory.slice(-50).reverse().map((entry) => {
-              const owner = game.players.find((candidate) => candidate.id === entry.playerId);
-              return (
-                <li key={entry.playId ?? "neutral"}>
-                  {cardLabel(entry.card)} — {owner?.name ?? "Carta inicial neutral"}
-                </li>
-              );
-            })}
-          </ol>
-          {game.tableHistory.length > 50 && <p>Se muestran las últimas 50 jugadas.</p>}
-        </details>
+        {historyOpen && (
+          <section id="table-history" aria-label="Historial de cartas jugadas">
+            <h3>Historial de cartas jugadas ({game.tableHistory.length})</h3>
+            <ol>
+              {game.tableHistory.slice(-50).reverse().map((entry) => {
+                const owner = game.players.find((candidate) => candidate.id === entry.playerId);
+                return (
+                  <li key={entry.playId ?? "neutral"}>
+                    {cardLabel(entry.card)} — {owner?.name ?? "Carta inicial neutral"}
+                  </li>
+                );
+              })}
+            </ol>
+            {game.tableHistory.length > 50 && <p>Se muestran las últimas 50 jugadas.</p>}
+          </section>
+        )}
+        <button
+          type="button"
+          disabled={game.status !== "active"}
+          onClick={() => onAction({ type: "draw-card", playerId: player.id })}
+        >
+          Mazo
+        </button>
       </section>
       <section aria-labelledby="hand-heading">
         <h2 id="hand-heading">Tu mano ({ownHand.length})</h2>
@@ -54,13 +70,15 @@ export function GameTable({ game, room, player, presence, onAction }) {
                 <PlayingCard
                   card={card}
                   disabled={game.status !== "active"}
-                  onClick={() => onAction({ type: "play-card", playerId: player.id, card })}
+                  selected={selectedCardIndex === index}
+                  onClick={() => setSelectedCardIndex(index)}
+                  onDoubleClick={() => playCard(card, index)}
                 />
               </li>
             ))}
           </ul>
         )}
-        <p>Seleccioná una carta para jugarla. No hay restricciones de turno, palo ni valor.</p>
+        <p>Un toque selecciona una carta. Hacé doble click para jugarla.</p>
       </section>
       <PlayerStatus players={game.players} presence={presence} currentPlayerId={player.id} />
       {game.status === "active" && (

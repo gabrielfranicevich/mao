@@ -22,13 +22,14 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
   return played;
 }
 
-export function drawCardForPlayer(game: GameState, playerId: string, count = 1): Card[] {
+export function drawCardForPlayer(game: GameState, playerId: string, count = 1): Card | Card[] {
   assertActiveGame(game);
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new RangeError("Player does not belong to this game");
   const previousHandSize = player.hand.length;
   drawIntoHand(game.deck, player, count);
-  return player.hand.slice(previousHandSize);
+  const cards = player.hand.slice(previousHandSize);
+  return count === 1 ? cards[0]! : cards;
 }
 
 export function assertActiveGame(game: GameState): void {

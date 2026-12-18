@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { drawCard, returnCard, takeAvailableCard } from "./deck.ts";
+import { returnCard, takeAvailableCard } from "./deck.ts";
 import { assertActiveGame, getPlayer } from "./actions.ts";
 import { drawIntoHand } from "./hands.ts";
 import type { GameState, PenaltyProposal } from "./game.ts";
@@ -39,12 +39,7 @@ export function proposePenalty(
       throw new Error("Target player has no recently played card to recover");
     }
 
-    if (game.tableCard.suit === lastPlayed.suit && game.tableCard.value === lastPlayed.value) {
-      reservedCard = game.tableCard;
-      game.tableCard = drawCard(game.deck);
-    } else {
-      reservedCard = takeAvailableCard(game.deck, lastPlayed);
-    }
+    reservedCard = takeAvailableCard(game.deck, lastPlayed);
 
     if (!reservedCard) {
       throw new Error("The recently played card is no longer available");

@@ -243,14 +243,31 @@ p { color: var(--muted); line-height: 1.55; }
 .last-play { max-width: 100%; overflow: hidden; color: #d6dfd0; font-size: .72rem; text-overflow: ellipsis; white-space: nowrap; }
 .empty-table { color: #d6dfd0; font-size: .78rem; }
 .draw-button {
-  min-height: 34px;
-  padding: 6px 12px;
-  border-color: rgba(226, 207, 165, .48);
-  color: #f4edda;
-  background: rgba(255, 255, 255, .08);
-  font-size: .76rem;
+  display: block;
+  width: 82px;
+  height: 126px;
+  min-height: 126px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  box-shadow: 0 4px 9px rgba(0, 0, 0, .2);
 }
-.draw-button:hover:not(:disabled) { border-color: #d2b878; color: #fff; background: rgba(255,255,255,.13); }
+.draw-button img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+}
+.draw-button:hover:not(:disabled) {
+  border: 0;
+  background: transparent;
+  transform: translateY(-4px);
+  box-shadow: 0 8px 14px rgba(0, 0, 0, .25);
+}
+.draw-button:disabled { opacity: .5; }
 .history-panel {
   position: absolute;
   z-index: 4;

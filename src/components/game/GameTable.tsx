@@ -90,6 +90,8 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
           <button
             className="draw-button"
             type="button"
+            aria-label="Robar del mazo"
+            title="Robar del mazo"
             disabled={game.status !== "active" || recoveryPending}
             onClick={() => onAction({
               type: "draw-card",
@@ -97,7 +99,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
               count: ownHand.length === 0 ? game.config.initialHandSize : 1
             })}
           >
-            Robar del mazo
+            <img src="/cards/card_back.svg" alt="" draggable="false" />
           </button>
           {historyOpen && (
             <section className="history-panel" id="table-history" aria-label="Historial de cartas jugadas">

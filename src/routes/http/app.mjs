@@ -239,6 +239,7 @@ export async function createApp(options = {}) {
     }
     try {
       const created = await roomService.create(parsed.data);
+      await io.broadcastWaitingRooms();
       return reply.code(201).send(guestSessionResponseSchema.parse(created));
     } catch (error) {
       return reply.code(422).send({ error: error.message });
@@ -263,6 +264,7 @@ export async function createApp(options = {}) {
         return roomService.join(currentRoom.code, parsed.data.name, parsed.data.deviceIdentityId);
       });
       await io.broadcastRoomUpdate(joined.room.id);
+      await io.broadcastWaitingRooms();
       return reply.code(200).send(guestSessionResponseSchema.parse(joined));
     } catch (error) {
       const status = error instanceof RangeError ? 404 : 409;
@@ -314,6 +316,7 @@ export async function createApp(options = {}) {
         await io.broadcastRoomUpdate(result.room.id);
         if (result.gameId) await io.broadcastGameState(result.room.id);
       }
+      await io.broadcastWaitingRooms();
       return reply.code(200).send({ room: result.room });
     } catch (error) {
       return reply.code(409).send({ error: error.message });
@@ -334,6 +337,7 @@ export async function createApp(options = {}) {
       });
       await io.disconnectPlayer(request.params.id, request.params.playerId);
       await io.broadcastRoomUpdate(request.params.id);
+      await io.broadcastWaitingRooms();
       return reply.code(200).send({ room: result.room });
     } catch (error) {
       const status = error instanceof RangeError ? 404 : 409;
@@ -380,6 +384,7 @@ export async function createApp(options = {}) {
         return { room: activeRoom, game };
       });
       await io.broadcastRoomUpdate(room.id);
+      await io.broadcastWaitingRooms();
       await io.broadcastGameState(room.id);
       return reply.code(201).send(roomStartResponseSchema.parse({
         room: started.room,

@@ -36,6 +36,7 @@ export function createRealtimeServer(server, dependencies) {
     pingTimeout: 20000
   });
   const { roomService } = dependencies;
+  const lobby = io.of("/lobby");
   let shuttingDown = false;
 
   io.shutdown = () => {
@@ -70,6 +71,16 @@ export function createRealtimeServer(server, dependencies) {
     } catch {
       next(new Error("Socket authentication failed"));
     }
+  });
+
+  async function emitWaitingRooms(socket = null) {
+    const rooms = await roomService.listWaiting();
+    if (socket) socket.emit("waiting-rooms:state", rooms);
+    else lobby.emit("waiting-rooms:state", rooms);
+  }
+
+  lobby.on("connection", (socket) => {
+    emitWaitingRooms(socket).catch(() => socket.disconnect(true));
   });
 
   async function emitPresence(roomId) {
@@ -137,6 +148,7 @@ export function createRealtimeServer(server, dependencies) {
     }
   }
 
+  io.broadcastWaitingRooms = emitWaitingRooms;
   io.broadcastRoomUpdate = async (roomId) => {
     const room = await roomService.get(roomId);
     if (!room) return;

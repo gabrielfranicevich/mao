@@ -16,6 +16,7 @@ export function App() {
   const [game, setGame] = useState(null);
   const [presence, setPresence] = useState([]);
   const [waitingRooms, setWaitingRooms] = useState([]);
+  const lobbySocketRef = useRef(null);
   const [playerName, setPlayerName] = useState(() => window.localStorage.getItem("mao-player-name") ?? "");
   const [route, setRoute] = useState(() => window.location.pathname);
   const [message, setMessage] = useState("");
@@ -118,31 +119,19 @@ export function App() {
     navigate("/");
   }, [clearSession, disconnect, navigate, roomId, token]);
 
-  const refreshWaitingRooms = useCallback(async () => {
-    try {
-      const result = await request("/api/rooms");
-      setWaitingRooms(result.rooms ?? []);
-    } catch (error) {
-      setMessage(error.message);
-    }
-  }, []);
-
   useEffect(() => {
     if (route !== "/list") return undefined;
-    let active = true;
-    const updateRooms = async () => {
-      try {
-        const result = await request("/api/rooms");
-        if (active) setWaitingRooms(result.rooms ?? []);
-      } catch (error) {
-        if (active) setMessage(error.message);
-      }
-    };
-    updateRooms();
-    const interval = window.setInterval(updateRooms, 3000);
+    const socket = io("/lobby", {
+      transports: ["websocket"],
+      reconnection: true,
+      reconnectionAttempts: Infinity
+    });
+    lobbySocketRef.current = socket;
+    socket.on("waiting-rooms:state", (rooms) => setWaitingRooms(rooms ?? []));
+    socket.on("connect_error", (error) => setMessage("Conexión en tiempo real: " + error.message));
     return () => {
-      active = false;
-      window.clearInterval(interval);
+      if (lobbySocketRef.current === socket) lobbySocketRef.current = null;
+      socket.disconnect();
     };
   }, [route]);
 

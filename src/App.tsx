@@ -118,22 +118,6 @@ export function App() {
     navigate("/");
   }, [clearSession, disconnect, navigate, roomId, token]);
 
-  const refreshRoom = useCallback(async () => {
-    if (!token || !roomId) return;
-    try {
-      const result = await request("/api/rooms/" + roomId, {}, token);
-      setRoom(result.room);
-      setPlayer(result.player);
-      setGame(result.game ? gameFromHttp(result.game, result.player.id) : null);
-      if (!socketRef.current?.connected) connect(token, roomId, result.player);
-    } catch (error) {
-      if (/A valid guest session|Room not found|Game no longer exists|does not belong/i.test(error.message)) {
-        invalidateSession("La sala, la partida o la sesión ya no existe. Volvé a elegir una partida.");
-      }
-      throw error;
-    }
-  }, [connect, invalidateSession, roomId, token]);
-
   const refreshWaitingRooms = useCallback(async () => {
     try {
       const result = await request("/api/rooms");
@@ -144,8 +128,23 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (route === "/list") refreshWaitingRooms();
-  }, [refreshWaitingRooms, route]);
+    if (route !== "/list") return undefined;
+    let active = true;
+    const updateRooms = async () => {
+      try {
+        const result = await request("/api/rooms");
+        if (active) setWaitingRooms(result.rooms ?? []);
+      } catch (error) {
+        if (active) setMessage(error.message);
+      }
+    };
+    updateRooms();
+    const interval = window.setInterval(updateRooms, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(interval);
+    };
+  }, [route]);
 
   useEffect(() => {
     if (!token || !roomId) return undefined;
@@ -226,7 +225,6 @@ export function App() {
     setMessage("");
     try {
       await request("/api/rooms/" + room.id + "/players/" + playerId, { method: "DELETE" }, token);
-      await refreshRoom();
     } catch (error) {
       setMessage(error.message);
     } finally {
@@ -270,7 +268,6 @@ export function App() {
             ? <WaitingRooms
                 rooms={waitingRooms}
                 busy={busy}
-                onRefresh={refreshWaitingRooms}
                 onJoin={joinRoom}
                 onBack={() => navigate("/")}
               />
@@ -304,7 +301,6 @@ export function App() {
               player={player}
               presence={presence}
               onStart={startGame}
-              onRefresh={() => refreshRoom().catch((error) => setMessage(error.message))}
               onLeave={leaveRoom}
               onKick={kickPlayer}
               busy={busy}

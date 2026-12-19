@@ -1,6 +1,6 @@
 import React from "react";
 
-export function WaitingRooms({ rooms, busy, onRefresh, onJoin, onBack }) {
+export function WaitingRooms({ rooms, busy, onJoin, onBack }) {
   return (
     <main className="waiting-page">
       <header className="page-header">
@@ -12,7 +12,6 @@ export function WaitingRooms({ rooms, busy, onRefresh, onJoin, onBack }) {
       </header>
       <div>
         <button type="button" onClick={onBack}>Volver</button>
-        <button type="button" onClick={onRefresh} disabled={busy}>Actualizar lista</button>
       </div>
       {rooms.length === 0 ? <p className="panel">No hay partidas esperando jugadores.</p> : (
         <ul className="room-list">

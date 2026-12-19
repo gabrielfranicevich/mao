@@ -1,6 +1,6 @@
 import React from "react";
 
-export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onKick, busy }) {
+export function Lobby({ room, player, presence, onStart, onLeave, onKick, busy }) {
   const connected = new Map((presence ?? []).map((entry) => [entry.id, entry.connected]));
   const isHost = player.id === room.hostPlayerId;
   const inviteUrl = window.location.origin + "/" + room.code;
@@ -45,7 +45,6 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onK
         </section>
       )}
       <p>
-        <button type="button" onClick={onRefresh} disabled={busy}>Actualizar sala</button>
         <button type="button" onClick={onLeave} disabled={busy}>Salir de la sala</button>
       </p>
     </main>

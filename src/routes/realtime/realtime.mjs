@@ -64,6 +64,7 @@ export function createRealtimeServer(server, dependencies) {
         }
       }
       socket.data.player = player;
+      socket.data.token = token;
       socket.data.roomId = roomId;
       next();
     } catch {
@@ -114,7 +115,7 @@ export function createRealtimeServer(server, dependencies) {
     const game = await loadRoomGame(roomId);
     if (!game || game.status !== "active") return;
 
-    await dependencies.enqueue(game.id, async () => {
+    await dependencies.enqueue(roomId, async () => {
       const connectedSockets = await io.in(roomId).fetchSockets();
       if (connectedSockets.length > 0 || game.status !== "active") return;
       dependencies.finishGame(game);
@@ -166,9 +167,18 @@ export function createRealtimeServer(server, dependencies) {
         }
 
         try {
-          const game = await loadRoomGame(roomId);
-          if (!game) throw new Error("Game has not started");
-          await dependencies.enqueue(game.id, async () => {
+          await dependencies.enqueue(roomId, async () => {
+            const currentPlayer = await roomService.authenticate("Bearer " + socket.data.token);
+            if (!currentPlayer || currentPlayer.id !== player.id ||
+                !(await roomService.isMember(roomId, player.id))) {
+              throw new Error("Guest session is no longer authorized for this room");
+            }
+            if (actorIdFor(parsed.data) !== currentPlayer.id) {
+              throw new Error("Cannot act as another player");
+            }
+            const game = await loadRoomGame(roomId);
+            if (!game) throw new Error("Game has not started");
+            if (game.status !== "active") throw new Error("Game is not active");
             dependencies.executeAction(game, parsed.data);
             dependencies.games.set(game.id, game);
           });

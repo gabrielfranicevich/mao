@@ -507,3 +507,55 @@ test("rejects invalid guest tokens and sockets joining rooms they do not belong 
     otherRoom.disconnect();
   }
 });
+
+
+test("revalidates an established realtime socket session before accepting actions", async () => {
+  const roomService = new RoomService();
+  const host = await roomService.create({
+    name: "Session Host",
+    config: { deckMode: "non-repeating", initialHandSize: 2 }
+  });
+  const guest = await roomService.join(host.room.code, "Session Guest");
+  const isolated = await createApp({ roomService });
+  await isolated.listen({ port: 0, host: "127.0.0.1" });
+  const address = isolated.server.address();
+  const isolatedUrl = `http://127.0.0.1:${address.port}`;
+  const startedResponse = await fetch(`${isolatedUrl}/api/rooms/${host.room.id}/start`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${host.token}` }
+  });
+  assert.equal(startedResponse.status, 201);
+  const started = await startedResponse.json();
+  const socket = createSocket(isolatedUrl, {
+    autoConnect: false,
+    transports: ["websocket"],
+    auth: { roomId: host.room.id, token: guest.token }
+  });
+
+  try {
+    const initialState = nextSocketEvent(socket, "game:state");
+    await connectRoomSocket(socket);
+    await initialState;
+
+    const session = [...roomService.sessions.values()].find((entry) => entry.playerId === guest.player.id);
+    assert.ok(session);
+    session.expiresAt = new Date(0);
+
+    const result = await socket.emitWithAck("game:action", {
+      type: "draw-card",
+      playerId: guest.player.id,
+      count: 1
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /no longer authorized/);
+
+    const stateResponse = await fetch(`${isolatedUrl}/api/games/${started.game.id}`, {
+      headers: { authorization: `Bearer ${host.token}` }
+    });
+    const state = await stateResponse.json();
+    assert.equal(state.players.find((player) => player.id === guest.player.id).handCount, 2);
+  } finally {
+    socket.disconnect();
+    await isolated.close();
+  }
+});

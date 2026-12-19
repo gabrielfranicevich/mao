@@ -288,17 +288,23 @@ export async function createApp(options = {}) {
       if (!room || !(await roomService.isMember(room.id, player.id))) {
         return reply.code(404).send({ error: "Room not found" });
       }
-      const gameId = await roomService.getGameId(room.id);
-      if (gameId && games.has(gameId)) {
-        await enqueue(gameId, async () => removePlayerFromGame(games.get(gameId), player.id));
-      }
-      const result = await roomService.leave(room.id, player.id);
-      await io.disconnectPlayer(room.id, player.id);
+      const result = await enqueue(room.id, async () => {
+        const currentPlayer = await roomService.authenticate(request.headers.authorization);
+        if (!currentPlayer || currentPlayer.id !== player.id ||
+            !(await roomService.isMember(room.id, player.id))) {
+          throw new Error("Guest session is no longer authorized for this room");
+        }
+        const gameId = await roomService.getGameId(room.id);
+        const game = gameId ? games.get(gameId) : null;
+        if (game) removePlayerFromGame(game, player.id);
+        const leaveResult = await roomService.leave(room.id, player.id);
+        if (!leaveResult.room && gameId) games.delete(gameId);
+        return { ...leaveResult, gameId };
+      });
+      await io.disconnectPlayer(request.params.id, player.id);
       if (result.room) {
         await io.broadcastRoomUpdate(result.room.id);
-        if (gameId) await io.broadcastGameState(result.room.id);
-      } else if (gameId) {
-        games.delete(gameId);
+        if (result.gameId) await io.broadcastGameState(result.room.id);
       }
       return reply.code(200).send({ room: result.room });
     } catch (error) {
@@ -310,7 +316,14 @@ export async function createApp(options = {}) {
     const host = await roomService.authenticate(request.headers.authorization);
     if (!host) return reply.code(401).send({ error: "A valid guest session is required" });
     try {
-      const result = await roomService.kick(request.params.id, host.id, request.params.playerId);
+      const result = await enqueue(request.params.id, async () => {
+        const currentHost = await roomService.authenticate(request.headers.authorization);
+        if (!currentHost || currentHost.id !== host.id ||
+            !(await roomService.isMember(request.params.id, host.id))) {
+          throw new Error("Guest session is no longer authorized for this room");
+        }
+        return roomService.kick(request.params.id, host.id, request.params.playerId);
+      });
       await io.disconnectPlayer(request.params.id, request.params.playerId);
       await io.broadcastRoomUpdate(request.params.id);
       return reply.code(200).send({ room: result.room });
@@ -342,17 +355,28 @@ export async function createApp(options = {}) {
     const room = await roomService.get(request.params.id);
     if (!room) return reply.code(404).send({ error: "Room not found" });
     try {
-      const activeRoom = await roomService.activate(room.id, player.id);
-      const game = createGame({
-        id: randomUUID(),
-        players: activeRoom.players,
-        config: activeRoom.config
+      const started = await enqueue(room.id, async () => {
+        const currentPlayer = await roomService.authenticate(request.headers.authorization);
+        if (!currentPlayer || currentPlayer.id !== player.id ||
+            !(await roomService.isMember(room.id, player.id))) {
+          throw new Error("Guest session is no longer authorized for this room");
+        }
+        const activeRoom = await roomService.activate(room.id, player.id);
+        const game = createGame({
+          id: randomUUID(),
+          players: activeRoom.players,
+          config: activeRoom.config
+        });
+        games.set(game.id, game);
+        await roomService.attachGame(room.id, game.id);
+        return { room: activeRoom, game };
       });
-      games.set(game.id, game);
-      await roomService.attachGame(room.id, game.id);
       await io.broadcastRoomUpdate(room.id);
       await io.broadcastGameState(room.id);
-      return reply.code(201).send(roomStartResponseSchema.parse({ room: activeRoom, game: serializeGame(game, player.id) }));
+      return reply.code(201).send(roomStartResponseSchema.parse({
+        room: started.room,
+        game: serializeGame(started.game, player.id)
+      }));
     } catch (error) {
       return reply.code(409).send({ error: error.message });
     }
@@ -420,7 +444,18 @@ export async function createApp(options = {}) {
     }
 
     try {
-      return await enqueue(game.id, async () => {
+      return await enqueue(roomId ?? game.id, async () => {
+        if (roomId) {
+          const currentPlayer = await roomService.authenticate(request.headers.authorization);
+          if (!currentPlayer || currentPlayer.id !== viewerId ||
+              !(await roomService.isMember(roomId, viewerId))) {
+            throw new Error("Guest session is no longer authorized for this room");
+          }
+          const actorId = parsed.data.playerId ?? parsed.data.proposerId ?? parsed.data.voterId;
+          if (actorId !== currentPlayer.id) {
+            throw new Error("Cannot act as another player");
+          }
+        }
         executeAction(game, parsed.data);
         if (roomId) await io.broadcastGameState(roomId);
         return serializeGame(game, viewerId);

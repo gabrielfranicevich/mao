@@ -15,23 +15,6 @@ jobs:
   checks:
     name: Build and tests
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: mao
-          POSTGRES_PASSWORD: mao
-          POSTGRES_DB: mao
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U mao -d mao"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-    env:
-      DATABASE_URL: postgres://mao:mao@localhost:5432/mao
-      PGSSLMODE: disable
     steps:
       - name: Checkout
         uses: actions/checkout@v4

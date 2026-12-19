@@ -114,7 +114,7 @@ test("transfers host ownership to the first remaining player when the host leave
   assert.equal(oldHost.status, 401);
 });
 
-test("leaving an active game removes the player and returns their hand to the deck", async () => {
+test("leaving an active game removes the player without ending the game while another player remains", async () => {
   const host = await createRoom("Host");
   const guest = await joinRoom(host.room.code, "Guest");
   const startedResponse = await fetch(`${baseUrl}/api/rooms/${host.room.id}/start`, {
@@ -136,6 +136,6 @@ test("leaving an active game removes the player and returns their hand to the de
   assert.equal(gameResponse.status, 200);
   const game = await gameResponse.json();
   assert.equal(game.players.length, 1);
-  assert.equal(game.status, "finished");
+  assert.equal(game.status, "active");
   assert.equal(game.players[0].id, host.player.id);
 });

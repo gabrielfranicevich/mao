@@ -97,7 +97,7 @@ export function App() {
     setPlayer(result.player);
     setGame(null);
     setPresence([]);
-    navigate("/", true);
+    navigate("/" + result.room.code, true);
   }, [navigate, saveSession]);
 
   const leaveRoom = useCallback(async () => {
@@ -148,25 +148,26 @@ export function App() {
   }, [refreshWaitingRooms, route]);
 
   useEffect(() => {
-    if (!token || !roomId || inviteCode) return undefined;
+    if (!token || !roomId) return undefined;
     let active = true;
     request("/api/rooms/" + roomId, {}, token)
       .then((result) => {
-        if (!active) return;
+        if (!active || (inviteCode && result.room.code !== inviteCode)) return;
         setRoom(result.room);
         setPlayer(result.player);
         setGame(result.game ? gameFromHttp(result.game, result.player.id) : null);
         connect(token, roomId, result.player);
+        if (!inviteCode && route === "/") navigate("/" + result.room.code, true);
       })
       .catch(() => {
-        if (!active) return;
+        if (!active || inviteCode) return;
         invalidateSession("La sala, la partida o la sesión ya no existe. Volvé a elegir una partida.");
       });
     return () => {
       active = false;
       disconnect();
     };
-  }, [connect, disconnect, invalidateSession, inviteCode, roomId, token]);
+  }, [connect, disconnect, invalidateSession, inviteCode, navigate, roomId, route, token]);
 
   useEffect(() => () => disconnect(), [disconnect]);
 
@@ -207,8 +208,17 @@ export function App() {
     const attemptKey = inviteCode + ":" + playerName;
     if (inviteJoinAttemptRef.current === attemptKey) return;
     inviteJoinAttemptRef.current = attemptKey;
-    joinRoom(inviteCode);
-  }, [inviteCode, joinRoom, player, playerName, room]);
+    const joinInvite = () => joinRoom(inviteCode);
+    if (!token || !roomId) {
+      joinInvite();
+      return;
+    }
+    request("/api/rooms/" + roomId, {}, token)
+      .then((result) => {
+        if (result.room.code !== inviteCode) joinInvite();
+      })
+      .catch(joinInvite);
+  }, [inviteCode, joinRoom, player, playerName, room, roomId, token]);
 
   async function kickPlayer(playerId) {
     if (!room || !token) return;

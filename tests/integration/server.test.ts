@@ -189,6 +189,11 @@ test("serves the React application shell and compiled browser entry point", asyn
 
   assert.equal(response.status, 200);
   assert.match(body, /id="root"/);
+
+  const roomRouteResponse = await fetch(baseUrl + "/0E491C23");
+  const roomRouteBody = await roomRouteResponse.text();
+  assert.equal(roomRouteResponse.status, 200);
+  assert.match(roomRouteBody, /id="root"/);
   assert.match(body, /<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
   assert.doesNotMatch(body, /<style|\.css/);
 

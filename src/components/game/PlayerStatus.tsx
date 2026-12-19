@@ -72,7 +72,7 @@ export function PlayerStatus({ players, presence, currentPlayerId, selectedPlaye
                 setPopoverPosition(null);
                 onSelectPlayer(isClosing ? null : player.id);
               }}
-              style={{ left: x + "%", top: y + "%", "--player-color": playerColors.get(player.id) }}
+              style={{ left: x + "%", top: y + "%", color: playerColors.get(player.id) }}
             >
               <span className={"presence-dot" + (isConnected ? " is-connected" : "")} aria-label={presenceLabel} />
               <span className="seat-name">{player.name}{isSelf ? " (vos)" : ""}</span>

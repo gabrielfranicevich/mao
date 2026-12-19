@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import "./game-table.css";
 import { cardLabel } from "../../services/api";
 import { getContextualPlayerActions } from "../../services/players/player-actions";
 import { PlayingCard } from "./Card";
@@ -31,9 +32,12 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
     <main
       className="game-page"
       onClick={(event) => {
-        if (event.target instanceof Element && !event.target.closest("[data-player-context]")) {
-          setSelectedPlayerId(null);
-          setContextualAction(null);
+        if (event.target instanceof Element) {
+          if (!event.target.closest("[data-player-context]")) {
+            setSelectedPlayerId(null);
+            setContextualAction(null);
+          }
+          if (!event.target.closest("[data-table-history]")) setHistoryOpen(false);
         }
       }}
       onKeyDown={(event) => {
@@ -91,12 +95,11 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
         />
         <section className="panel table-panel" aria-labelledby="table-heading">
           <div className="table-caption">
-            <span className="table-mark" aria-hidden="true">M</span>
-            <h2 id="table-heading">Mao</h2>
           </div>
           <div className="table-card-row">
             <button
               className="table-card-button"
+              data-table-history
               type="button"
               aria-expanded={historyOpen}
               aria-controls="table-history"
@@ -108,7 +111,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                   <img className="card-artwork" src={cardImagePath(game.tableCard)} alt="" draggable="false" />
                 </span>
               ) : <span className="empty-table">La mesa está vacía</span>}
-              <span className="last-play">{lastPlayer?.name ?? "Inicio de la partida"}</span>
+              <span className="last-play">{lastPlayer?.name ?? ""}</span>
             </button>
             <button
               className="draw-button"
@@ -126,7 +129,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
             </button>
           </div>
           {historyOpen && (
-            <section className="history-panel" id="table-history" aria-label="Historial de cartas jugadas">
+            <section className="history-panel" id="table-history" data-table-history aria-label="Historial de cartas jugadas" onClick={() => setHistoryOpen(false)}>
               <h3>Historial ({game.tableHistory.length})</h3>
               {game.tableHistory.length === 0 ? <p>Todavía no se jugaron cartas.</p> : (
                 <ol>
@@ -147,7 +150,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
         <section className="hand-panel" aria-labelledby="hand-heading">
           <div className="hand-heading">
             <h2 id="hand-heading">Tu mano <span className="hand-count">{ownHand.length}</span></h2>
-            <span>Elegí una carta para jugarla</span>
+
           </div>
           {ownHand.length === 0 ? <p className="empty-hand">Sin cartas. Robá del mazo.</p> : (
             <ul className="hand-list">

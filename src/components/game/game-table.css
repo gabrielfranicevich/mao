@@ -1,0 +1,21 @@
+.game-arena .table-card-button .table-playing-card {
+  width: 76px;
+  height: 116px;
+  min-height: 116px;
+}
+
+@media (max-width: 760px) {
+  .game-arena .table-card-button .table-playing-card {
+    width: 58px;
+    height: 90px;
+    min-height: 90px;
+  }
+}
+
+@media (max-height: 650px) and (min-width: 761px) {
+  .game-arena .table-card-button .table-playing-card {
+    width: 76px;
+    height: 116px;
+    min-height: 116px;
+  }
+}

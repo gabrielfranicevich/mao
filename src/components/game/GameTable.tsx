@@ -14,6 +14,10 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const [contextualAction, setContextualAction] = useState(null);
   const lastPlayer = game.players.find((candidate) => candidate.id === game.tableCardPlayerId);
   const ownHand = game.hand ?? [];
+  const playerColors = new Map(game.players.map((candidate, index) => [
+    candidate.id,
+    `hsl(${Math.round((index * 360) / Math.max(game.players.length, 1))} 72% 72%)`
+  ]));
 
   function playCard(card) {
     if (game.status !== "active") return;
@@ -111,7 +115,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                   <img className="card-artwork" src={cardImagePath(game.tableCard)} alt="" draggable="false" />
                 </span>
               ) : <span className="empty-table">La mesa está vacía</span>}
-              <span className="last-play">{lastPlayer?.name ?? ""}</span>
+              <span className="last-play" style={lastPlayer ? { color: playerColors.get(lastPlayer.id) } : undefined}>{lastPlayer?.name ?? ""}</span>
             </button>
             <button
               className="draw-button"
@@ -137,7 +141,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                     const owner = game.players.find((candidate) => candidate.id === entry.playerId);
                     return (
                       <li key={entry.playId ?? "neutral"}>
-                        {cardLabel(entry.card)}{owner?.name ? " - " + owner.name : ""}
+                        {cardLabel(entry.card)}{owner?.name ? <>{ " - " }<span style={{ color: playerColors.get(owner.id) }}>{owner.name}</span></> : ""}
                       </li>
                     );
                   })}

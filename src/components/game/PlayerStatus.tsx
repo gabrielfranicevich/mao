@@ -11,6 +11,10 @@ export function PlayerStatus({ players, presence, currentPlayerId, selectedPlaye
     ? players
     : [...players.slice(currentIndex + 1), ...players.slice(0, currentIndex)];
   const count = players.length;
+  const playerColors = new Map(players.map((player, index) => [
+    player.id,
+    `hsl(${Math.round((index * 360) / Math.max(players.length, 1))} 72% 72%)`
+  ]));
 
   const seats = [
     ...(currentIndex >= 0 ? [{ player: players[currentIndex], x: 50, y: 64, isSelf: true }] : []),
@@ -68,7 +72,7 @@ export function PlayerStatus({ players, presence, currentPlayerId, selectedPlaye
                 setPopoverPosition(null);
                 onSelectPlayer(isClosing ? null : player.id);
               }}
-              style={{ left: x + "%", top: y + "%" }}
+              style={{ left: x + "%", top: y + "%", "--player-color": playerColors.get(player.id) }}
             >
               <span className={"presence-dot" + (isConnected ? " is-connected" : "")} aria-label={presenceLabel} />
               <span className="seat-name">{player.name}{isSelf ? " (vos)" : ""}</span>

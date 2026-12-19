@@ -52,9 +52,6 @@ export class RoomService {
     const room = [...this.rooms.values()].find((candidate) => candidate.code === code.toUpperCase());
     if (!room) throw new RangeError("Room not found");
     if (room.status !== "waiting") throw new Error("Room has already started");
-    if (room.players.some((player) => player.name.toLowerCase() === name.toLowerCase())) {
-      throw new Error("That player name is already in use");
-    }
     const player = { id: randomUUID(), name };
     const token = createToken();
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);

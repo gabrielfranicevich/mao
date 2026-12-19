@@ -3,6 +3,10 @@ import React from "react";
 export function Lobby({ room, player, presence, onStart, onLeave, onKick, busy }) {
   const connected = new Map((presence ?? []).map((entry) => [entry.id, entry.connected]));
   const isHost = player.id === room.hostPlayerId;
+  const playerColors = new Map(room.players.map((entry, index) => [
+    entry.id,
+    `hsl(${Math.round((index * 360) / Math.max(room.players.length, 1))} 72% 42%)`
+  ]));
   const inviteUrl = window.location.origin + "/" + room.code;
 
   return (
@@ -25,7 +29,7 @@ export function Lobby({ room, player, presence, onStart, onLeave, onKick, busy }
         <ul>
           {room.players.map((entry) => (
             <li key={entry.id}>
-              {entry.name}
+              <span style={{ color: playerColors.get(entry.id), fontWeight: 700 }}>{entry.name}</span>
               {entry.id === room.hostPlayerId ? " (anfitrión)" : ""}
               {entry.id === player.id ? " (vos)" : ""}
               {" - "}{connected.has(entry.id) ? (connected.get(entry.id) ? "conectado" : "desconectado") : "estado desconocido"}

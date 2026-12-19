@@ -30,6 +30,7 @@ export function PlayerStatus({ players, presence, currentPlayerId, selectedPlaye
         const presenceLabel = isConnected ? "Conectado" : "Desconectado";
 
         return (
+          <React.Fragment key={player.id}>
           <button
             className={"player-seat" + (selectedPlayerId === player.id ? " is-selected" : "") + (isSelf ? " is-self" : "")}
             key={player.id}
@@ -67,6 +68,7 @@ export function PlayerStatus({ players, presence, currentPlayerId, selectedPlaye
             </div>,
             document.body
           )}
+          </React.Fragment>
         );
       })}
     </section>

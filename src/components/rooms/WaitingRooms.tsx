@@ -19,8 +19,8 @@ export function WaitingRooms({ rooms, busy, onRefresh, onJoin, onBack }) {
           {rooms.map((room) => (
             <li key={room.id}>
               <strong>{room.code}</strong>
-              {" — "}{room.playerCount} {room.playerCount === 1 ? "jugador" : "jugadores"}
-              {" — "}{room.config.deckMode === "random" ? "mazo aleatorio" : "sin repetición"}
+              {" - "}{room.playerCount} {room.playerCount === 1 ? "jugador" : "jugadores"}
+              {" - "}{room.config.deckMode === "random" ? "mazo aleatorio" : "sin repetición"}
               <button type="button" disabled={busy} onClick={() => onJoin(room.code)}>Unirse</button>
             </li>
           ))}

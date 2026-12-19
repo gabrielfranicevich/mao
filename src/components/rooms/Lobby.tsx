@@ -28,7 +28,7 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onK
               {entry.name}
               {entry.id === room.hostPlayerId ? " (anfitrión)" : ""}
               {entry.id === player.id ? " (vos)" : ""}
-              {" — "}{connected.has(entry.id) ? (connected.get(entry.id) ? "conectado" : "desconectado") : "estado desconocido"}
+              {" - "}{connected.has(entry.id) ? (connected.get(entry.id) ? "conectado" : "desconectado") : "estado desconocido"}
               {isHost && room.status === "waiting" && entry.id !== player.id && (
                 <button type="button" disabled={busy} onClick={() => onKick(entry.id)}>Expulsar</button>
               )}

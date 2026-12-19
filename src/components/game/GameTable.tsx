@@ -132,7 +132,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                   const owner = game.players.find((candidate) => candidate.id === entry.playerId);
                   return (
                     <li key={entry.playId ?? "neutral"}>
-                      {cardLabel(entry.card)}{owner?.name ? " — " + owner.name : ""}
+                      {cardLabel(entry.card)}{owner?.name ? " - " + owner.name : ""}
                     </li>
                   );
                 })}

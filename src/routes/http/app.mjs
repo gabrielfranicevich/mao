@@ -253,7 +253,15 @@ export async function createApp(options = {}) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid player name" });
     }
     try {
-      const joined = await roomService.join(request.params.code, parsed.data.name, parsed.data.deviceIdentityId);
+      const room = await roomService.getByCode(request.params.code);
+      if (!room) return reply.code(404).send({ error: "Room not found" });
+      const joined = await enqueue(room.id, async () => {
+        const currentRoom = await roomService.get(room.id);
+        if (!currentRoom || currentRoom.code !== room.code) {
+          throw new RangeError("Room not found");
+        }
+        return roomService.join(currentRoom.code, parsed.data.name, parsed.data.deviceIdentityId);
+      });
       await io.broadcastRoomUpdate(joined.room.id);
       return reply.code(200).send(guestSessionResponseSchema.parse(joined));
     } catch (error) {

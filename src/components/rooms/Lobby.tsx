@@ -8,9 +8,7 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onK
   return (
     <main>
       <header>
-        <h1>Sala {room.code}</h1>
-        <p>Compartí el código o este enlace para que otros jugadores se unan.</p>
-        <p><strong>{room.code}</strong></p>
+        <h1>{room.code}</h1>
         <p><a href={inviteUrl}>{inviteUrl}</a></p>
       </header>
       <section>

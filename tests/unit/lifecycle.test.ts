@@ -15,20 +15,21 @@ function makeGame() {
   });
 }
 
-test("allows any player to manually finish the game", () => {
+test("finishes an active game", () => {
   const game = makeGame();
 
-  finishGame(game, "p2");
+  finishGame(game);
 
   assert.equal(game.status, "finished");
 });
 
-test("rejects attempts by unknown players or after the game has ended", () => {
+test("finishing a game is idempotent", () => {
   const game = makeGame();
 
-  assert.throws(() => finishGame(game, "missing"), /does not belong/);
-  finishGame(game, "p1");
-  assert.throws(() => finishGame(game, "p1"), /not active/);
+  finishGame(game);
+  finishGame(game);
+
+  assert.equal(game.status, "finished");
 });
 
 test("cancels pending proposals and releases reserved played cards", () => {
@@ -38,7 +39,7 @@ test("cancels pending proposals and releases reserved played cards", () => {
   const proposal = proposePenalty(game, "p1", "p2", 2, true);
   const availableBeforeFinish = availableCardCount(game.deck);
 
-  finishGame(game, "p1");
+  finishGame(game);
 
   assert.equal(proposal.status, "rejected");
   assert.equal(availableCardCount(game.deck), availableBeforeFinish + 1);

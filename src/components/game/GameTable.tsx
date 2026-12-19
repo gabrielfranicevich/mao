@@ -38,8 +38,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
     >
       <header>
         <h1>Mao · Sala {room.code}</h1>
-        <p>Partida {game.status === "active" ? "en curso" : "finalizada"}</p>
-        <button type="button" onClick={onLeave}>Salir de la partida</button>
+        <button type="button" onClick={onLeave}>Salir</button>
         <p>
           Mazo: {game.config.deckMode === "random" ? "aleatorio" : "sin repetición"}
           {" · "}

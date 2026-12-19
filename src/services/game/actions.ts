@@ -4,8 +4,21 @@ import { returnCard, type Deck } from "../cards/deck.ts";
 import { drawIntoHand, removeFromHand } from "../cards/hands.ts";
 import type { GameState } from "./game.ts";
 
+function assertNoBlockingPenalty(game: GameState): void {
+  const blockingProposal = game.proposals.find(
+    (proposal) => proposal.kind === "penalty"
+      && proposal.status === "pending"
+      && proposal.recoverPlayedCard
+  );
+
+  if (blockingProposal) {
+    throw new Error("The game is paused while a card-recovery penalty is pending");
+  }
+}
+
 export function playCard(game: GameState, playerId: string, card: Card): Card {
   assertActiveGame(game);
+  assertNoBlockingPenalty(game);
   const player = game.players.find((candidate) => candidate.id === playerId);
 
   if (!player) throw new RangeError("Player does not belong to this game");
@@ -24,6 +37,7 @@ export function playCard(game: GameState, playerId: string, card: Card): Card {
 
 export function drawCardForPlayer(game: GameState, playerId: string, count = 1): Card | Card[] {
   assertActiveGame(game);
+  assertNoBlockingPenalty(game);
   const player = game.players.find((candidate) => candidate.id === playerId);
   if (!player) throw new RangeError("Player does not belong to this game");
   const previousHandSize = player.hand.length;

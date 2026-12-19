@@ -4,29 +4,30 @@ Online multiplayer Mao using a 48-card Spanish deck.
 
 ## Stack
 
-- TypeScript for domain logic.
+- TypeScript for game and room logic.
 - Fastify HTTP API with Zod request validation.
-- PostgreSQL with Drizzle ORM for room, guest-session, game-state, and action-event persistence.
-- React and Socket.IO remain planned for the next frontend and realtime milestones.
-- Node's built-in test runner for the layered test suite.
+- React and Vite for the browser application.
+- Socket.IO for realtime multiplayer updates.
+- Node's built-in test runner for the test suite.
 
-## Domain foundation
+## Game rules
 
-The domain foundation provides:
+The game uses a Spanish deck with four suits and values from 1 through 12.
 
-- A Spanish deck with four suits and values from 1 through 12.
-- Random draws, where each draw is independent and repeated identities are allowed.
-- Non-repeating draws, where cards held by players are unavailable until returned.
-- Automatic replenishment with a complete 48-card pack when the non-repeating pool is empty.
-- Player hands, an initial neutral table card, and initial game setup.
-- An initial hand size of five cards by default, configurable per game.
-- An injectable random source for deterministic tests.
+Two deck modes are available:
 
-The rules milestone adds free card play, mutual penalty approval, optional recovery of the target's most recently played card, unanimous card-return proposals, random selection of returned cards, and manual game termination. Card-return percentages are supplied per proposal; fractional card counts are rounded up.
+- Random: every draw independently selects one of the 48 card identities, so repetitions are allowed.
+- Non-repeating: cards in players' hands are unavailable. Played cards return to the available pool. If the pool is exhausted, another complete 48-card pack is added.
 
-A game requires at least two players and has no artificial maximum player count. Each player's initial hand is dealt in player-list order. In non-repeating mode, every dealt card is removed from the available pool until returned.
+The initial hand size defaults to five cards and can be configured per room. Players may play any card from their hands at any time.
 
-## Deployment
+Penalties require approval from both the proposer and the target. A proposal may also require the target to recover their most recently played card. Card-return proposals require unanimous approval and return a randomly selected percentage of the target's hand, rounded up.
+
+## Runtime and deployment
+
+Mao is a server-authoritative multiplayer application. Rooms, guest sessions, players, games, hands, proposals, and game history are stored only in the running server process.
+
+There is no database and no external persistence. Restarting or replacing the server process discards all rooms, sessions, and active games. A player can reconnect to an existing room after a temporary disconnection while that server process remains alive.
 
 The repository is configured for Render as a Node.js web service:
 
@@ -34,15 +35,25 @@ The repository is configured for Render as a Node.js web service:
 - Start command: `pnpm start`
 - Node.js: 22.16.0 or newer.
 
-The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. Set `DATABASE_URL` to a PostgreSQL connection string to enable durable room, guest-session, and game-state storage. Without it, the server uses in-memory storage for local development. The root path serves an unstyled room and game page. Players can create a room, join by code, start a game as host, play cards, propose and vote on penalties, propose unanimous card returns, and finish the game. The page stores the guest session token locally and can restore the room after reload. Room games expose only the requesting player's hand; opponents' hand counts remain visible.\n\nRoom endpoints:\n\n- `POST /api/rooms`: create a room and guest session.\n- `POST /api/rooms/:code/join`: join a waiting room.\n- `GET /api/rooms/:id`: retrieve room state using a bearer token.\n- `POST /api/rooms/:id/start`: start the game as host.\n- `GET /api/games/:id`: retrieve game state using a bearer token.\n- `POST /api/games/:id/actions`: execute a validated, authorized action.\n\n`DATABASE_URL` enables durable PostgreSQL storage. Game actions are serialized with row-level transactions, and the action log is stored in `game_events`. Without `DATABASE_URL`, in-memory mode is available for local development and tests. Direct game creation is retained for development tests and disabled in production.
+The service binds to `0.0.0.0` and uses Render's `PORT` environment variable. No `DATABASE_URL` or PostgreSQL service is required.
 
-## Test structure
+## HTTP endpoints
+
+- `POST /api/rooms`: create a room and guest session.
+- `POST /api/rooms/:code/join`: join a waiting room.
+- `GET /api/rooms/:id`: retrieve room state using a bearer token.
+- `POST /api/rooms/:id/start`: start the game as host.
+- `GET /api/games/:id`: retrieve game state using a bearer token.
+- `POST /api/games/:id/actions`: execute a validated, authorized action.
+
+The API exposes only the requesting player's hand for room games. Other players' hands remain private; their hand counts are public.
+
+## Tests
 
 Tests are organized from small rules to complete runtime behavior:
 
 - `tests/unit/`: value objects, domain models, and pure functions.
 - `tests/component/`: isolated domain components such as decks and hands.
 - `tests/integration/`: complete server and game-engine workflows.
-- `tests/system/`: multiplayer behavior, concurrency, and transport boundaries.
 
 Add each test at the narrowest layer that can verify the behavior. Higher layers compose lower-level components.

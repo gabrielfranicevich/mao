@@ -144,18 +144,8 @@ export function createRealtimeServer(server, dependencies) {
         const game = await loadRoomGame(roomId);
         if (!game) throw new Error("Game has not started");
         await dependencies.enqueue(game.id, async () => {
-          let updated = game;
-          if (dependencies.database) {
-            updated = await dependencies.updateGameTransaction(
-              dependencies.database.pool,
-              game.id,
-              (current) => dependencies.executeAction(current, parsed.data),
-              parsed.data
-            );
-          } else {
-            dependencies.executeAction(updated, parsed.data);
-          }
-          dependencies.games.set(updated.id, updated);
+          dependencies.executeAction(game, parsed.data);
+          dependencies.games.set(game.id, game);
         });
         respond({ ok: true });
         await emitGameState(roomId);

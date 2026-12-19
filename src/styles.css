@@ -366,3 +366,31 @@ p { color: var(--muted); line-height: 1.55; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+
+.player-popover-portal {
+  z-index: 1000;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 24px));
+  pointer-events: auto;
+}
+.player-popover-content {
+  display: grid;
+  gap: 7px;
+  min-width: 160px;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 10px;
+  border: 1px solid #cfc6ae;
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .32);
+}
+.player-popover-content > strong { font-size: .88rem; }
+.player-popover-content button { min-height: 34px; padding: 6px 9px; font-size: .78rem; }
+.player-popover-content .proposals-panel { display: grid; gap: 7px; }
+.player-popover-content .proposals-panel > h2,
+.player-popover-content .proposals-panel > section > h3 { display: none; }
+.player-popover-content .proposals-panel > section { display: grid; gap: 7px; }
+.player-popover-content .proposals-panel form { display: grid; gap: 7px; }
+.player-popover-content .proposals-panel label { display: grid; gap: 4px; font-size: .8rem; }
+.player-popover-content .proposals-panel input { min-width: 0; }

@@ -62,6 +62,27 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
           presence={presence}
           currentPlayerId={player.id}
           selectedPlayerId={selectedPlayerId}
+          popover={game.status === "active" && selectedPlayer ? (
+            <div className="player-popover-content" data-player-context>
+              <strong>{selectedPlayer.name}</strong>
+              {selectedActions.includes("penalty") && <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>}
+              {selectedActions.includes("card-return") && <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>}
+              {contextualAction && (
+                <ProposalPanel
+                  game={game}
+                  currentPlayerId={player.id}
+                  onAction={onAction}
+                  targetPlayer={selectedPlayer}
+                  actionMode={contextualAction}
+                  onCancel={() => setContextualAction(null)}
+                />
+              )}
+              <button className="quiet-button" type="button" onClick={() => {
+                setSelectedPlayerId(null);
+                setContextualAction(null);
+              }}>Cerrar</button>
+            </div>
+          ) : null}
           onSelectPlayer={(playerId) => {
             setSelectedPlayerId(playerId);
             setContextualAction(null);
@@ -111,7 +132,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                   const owner = game.players.find((candidate) => candidate.id === entry.playerId);
                   return (
                     <li key={entry.playId ?? "neutral"}>
-                      {cardLabel(entry.card)} {owner?.name? "-" owner.name: ""}
+                      {cardLabel(entry.card)}{owner?.name ? " — " + owner.name : ""}
                     </li>
                   );
                 })}
@@ -146,34 +167,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
         {recoveryPending && <p className="game-notice" role="status">La partida está pausada hasta resolver la penalización pendiente de recuperación.</p>}
       </section>
 
-      {game.status === "active" && selectedPlayer && (
-        <section className="panel player-context" data-player-context aria-label="Acciones del jugador seleccionado">
-          <div>
-            <p className="eyebrow">Jugador seleccionado</p>
-            <h2>{selectedPlayer.name}</h2>
-          </div>
-          {selectedActions.includes("penalty") && (
-            <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>
-          )}
-          {selectedActions.includes("card-return") && (
-            <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>
-          )}
-          <button className="quiet-button" type="button" onClick={() => {
-            setSelectedPlayerId(null);
-            setContextualAction(null);
-          }}>Cerrar</button>
-        </section>
-      )}
-      {game.status === "active" && (
-        <ProposalPanel
-          game={game}
-          currentPlayerId={player.id}
-          onAction={onAction}
-          targetPlayer={selectedPlayer}
-          actionMode={contextualAction}
-          onCancel={() => setContextualAction(null)}
-        />
-      )}
+
     </main>
   );
 }

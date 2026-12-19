@@ -2,15 +2,9 @@ import React, { useState } from "react";
 import { cardLabel } from "../../services/api";
 import { getContextualPlayerActions } from "../../services/players/player-actions";
 import { PlayingCard } from "./Card";
+import { cardImagePath } from "../../services/cards/card-assets";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
-
-const suitSymbols = {
-  oros: "◇",
-  copas: "♡",
-  espadas: "♤",
-  bastos: "♧"
-};
 
 export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -88,9 +82,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
           >
             {game.tableCard ? (
               <span className="playing-card table-playing-card" aria-hidden="true">
-                <span className="card-value">{game.tableCard.value}</span>
-                <span className="card-suit">{suitSymbols[game.tableCard.suit]}</span>
-                <span className="card-suit-name">{game.tableCard.suit}</span>
+                <img className="card-artwork" src={cardImagePath(game.tableCard)} alt="" draggable="false" />
               </span>
             ) : <span className="empty-table">La mesa está vacía</span>}
             <span className="last-play">{lastPlayer?.name ?? "Inicio de la partida"}</span>

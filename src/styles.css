@@ -279,21 +279,19 @@ p { color: var(--muted); line-height: 1.55; }
 .playing-card {
   display: grid;
   place-items: center;
-  gap: 3px;
   width: 82px;
-  min-height: 120px;
-  padding: 10px 7px;
+  height: 126px;
+  min-height: 126px;
+  padding: 4px;
+  overflow: hidden;
   border: 1px solid #d8d0bf;
   border-radius: 5px;
-  color: #26342b;
-  background: linear-gradient(145deg, #fffef9, #f5f0e3);
+  background: #f8f5ec;
   box-shadow: 0 4px 9px rgba(20, 32, 23, .16), inset 0 0 0 3px rgba(255, 255, 255, .7);
 }
 .playing-card:hover:not(:disabled) { border-color: #a99462; background: #fffdf6; transform: translateY(-5px); }
 .playing-card:disabled { opacity: 1; cursor: default; }
-.card-value { font-family: "Palatino Linotype", Georgia, serif; font-size: 1.9rem; font-weight: 700; line-height: 1; }
-.card-suit { font-size: 1.65rem; line-height: 1; }
-.card-suit-name { color: #626b60; font-size: .66rem; text-transform: capitalize; }
+.card-artwork { display: block; width: 100%; height: 100%; object-fit: contain; user-select: none; }
 .empty-hand { margin: 18px 0 0; }
 .game-notice { margin: 16px 0 0; padding: 10px 12px; border-left: 3px solid var(--brass); background: var(--paper-deep); font-size: .88rem; }
 .player-context { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

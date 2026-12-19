@@ -76,6 +76,11 @@ export class RoomService {
     return this.rooms.get(roomId) ?? null;
   }
 
+  async getByCode(code) {
+    const normalizedCode = code.toUpperCase();
+    return [...this.rooms.values()].find((room) => room.code === normalizedCode) ?? null;
+  }
+
   async listWaiting() {
     return [...this.rooms.values()]
       .filter((room) => room.status === "waiting")

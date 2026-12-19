@@ -72,35 +72,37 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
             <span className="table-mark" aria-hidden="true">M</span>
             <h2 id="table-heading">Mao</h2>
           </div>
-          <button
-            className="table-card-button"
-            type="button"
-            aria-expanded={historyOpen}
-            aria-controls="table-history"
-            onClick={() => setHistoryOpen((open) => !open)}
-            aria-label={game.tableCard ? "Ver historial. Carta superior: " + cardLabel(game.tableCard) : "Ver historial de la mesa"}
-          >
-            {game.tableCard ? (
-              <span className="playing-card table-playing-card" aria-hidden="true">
-                <img className="card-artwork" src={cardImagePath(game.tableCard)} alt="" draggable="false" />
-              </span>
-            ) : <span className="empty-table">La mesa está vacía</span>}
-            <span className="last-play">{lastPlayer?.name ?? "Inicio de la partida"}</span>
-          </button>
-          <button
-            className="draw-button"
-            type="button"
-            aria-label="Robar del mazo"
-            title="Robar del mazo"
-            disabled={game.status !== "active" || recoveryPending}
-            onClick={() => onAction({
-              type: "draw-card",
-              playerId: player.id,
-              count: ownHand.length === 0 ? game.config.initialHandSize : 1
-            })}
-          >
-            <img src="/cards/card_back.svg" alt="" draggable="false" />
-          </button>
+          <div className="table-card-row">
+            <button
+              className="table-card-button"
+              type="button"
+              aria-expanded={historyOpen}
+              aria-controls="table-history"
+              onClick={() => setHistoryOpen((open) => !open)}
+              aria-label={game.tableCard ? "Ver historial. Carta superior: " + cardLabel(game.tableCard) : "Ver historial de la mesa"}
+            >
+              {game.tableCard ? (
+                <span className="playing-card table-playing-card" aria-hidden="true">
+                  <img className="card-artwork" src={cardImagePath(game.tableCard)} alt="" draggable="false" />
+                </span>
+              ) : <span className="empty-table">La mesa está vacía</span>}
+              <span className="last-play">{lastPlayer?.name ?? "Inicio de la partida"}</span>
+            </button>
+            <button
+              className="draw-button"
+              type="button"
+              aria-label="Robar del mazo"
+              title="Robar del mazo"
+              disabled={game.status !== "active" || recoveryPending}
+              onClick={() => onAction({
+                type: "draw-card",
+                playerId: player.id,
+                count: ownHand.length === 0 ? game.config.initialHandSize : 1
+              })}
+            >
+              <img src="/cards/card_back.svg" alt="" draggable="false" />
+            </button>
+          </div>
           {historyOpen && (
             <section className="history-panel" id="table-history" aria-label="Historial de cartas jugadas">
               <h3>Historial ({game.tableHistory.length})</h3>
@@ -109,7 +111,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
                   const owner = game.players.find((candidate) => candidate.id === entry.playerId);
                   return (
                     <li key={entry.playId ?? "neutral"}>
-                      {cardLabel(entry.card)} — {owner?.name ?? "Carta inicial"}
+                      {cardLabel(entry.card)} {owner?.name? "-" owner.name: ""}
                     </li>
                   );
                 })}

@@ -107,6 +107,21 @@ export function createRealtimeServer(server, dependencies) {
     }
   }
 
+  async function finishIfNoConnectedPlayers(roomId) {
+    const sockets = await io.in(roomId).fetchSockets();
+    if (sockets.length > 0) return;
+
+    const game = await loadRoomGame(roomId);
+    if (!game || game.status !== "active") return;
+
+    await dependencies.enqueue(game.id, async () => {
+      const connectedSockets = await io.in(roomId).fetchSockets();
+      if (connectedSockets.length > 0 || game.status !== "active") return;
+      dependencies.finishGame(game);
+      dependencies.games.set(game.id, game);
+    });
+  }
+
   async function emitRoomSnapshot(socket) {
     const room = await roomService.get(socket.data.roomId);
     if (!room) throw new Error("Room not found");
@@ -167,6 +182,7 @@ export function createRealtimeServer(server, dependencies) {
       socket.on("disconnect", () => {
         if (shuttingDown) return;
         emitPresence(roomId).catch(() => {});
+        finishIfNoConnectedPlayers(roomId).catch(() => {});
       });
 
       try {

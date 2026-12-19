@@ -134,7 +134,6 @@ const actionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("vote-penalty"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
   z.object({ type: z.literal("propose-card-return"), proposerId: z.string().min(1), targetPlayerId: z.string().min(1), percentage: z.number().positive().max(100) }).strict(),
   z.object({ type: z.literal("vote-card-return"), proposalId: z.string().min(1), voterId: z.string().min(1), approve: z.boolean() }).strict(),
-  z.object({ type: z.literal("finish"), playerId: z.string().min(1) }).strict()
 ]);
 
 function serializeGame(game, viewerId = null) {
@@ -176,9 +175,6 @@ function executeAction(game, body) {
     case "vote-card-return":
       voteCardReturnProposal(game, body.proposalId, body.voterId, body.approve);
       break;
-    case "finish":
-      finishGame(game, body.playerId);
-      break;
     default:
       throw new TypeError("Unknown game action");
   }
@@ -197,7 +193,8 @@ export async function createApp(options = {}) {
     executeAction,
     games,
     getGame: async (gameId) => games.get(gameId) ?? null,
-    enqueue
+    enqueue,
+    finishGame
   });
   app.io = io;
   app.addHook("onClose", async () => {
@@ -281,16 +278,6 @@ export async function createApp(options = {}) {
       }
     }
 
-    if (game.players.length < 2 && game.status === "active") {
-      for (const proposal of game.proposals) {
-        if (proposal.status !== "pending") continue;
-        proposal.status = "rejected";
-        if (proposal.kind === "penalty" && proposal.reservedCard) {
-          returnCard(game.deck, proposal.reservedCard);
-        }
-      }
-      game.status = "finished";
-    }
   }
 
   app.post("/api/rooms/:id/leave", async (request, reply) => {

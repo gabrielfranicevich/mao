@@ -1,10 +1,8 @@
 import { returnCard } from "../cards/deck.ts";
-import { assertActiveGame, getPlayer } from "./actions.ts";
 import type { GameState } from "./game.ts";
 
-export function finishGame(game: GameState, playerId: string): void {
-  assertActiveGame(game);
-  getPlayer(game, playerId);
+export function finishGame(game: GameState): void {
+  if (game.status !== "active") return;
 
   for (const proposal of game.proposals) {
     if (proposal.status !== "pending") continue;

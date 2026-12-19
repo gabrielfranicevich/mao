@@ -201,7 +201,8 @@ test("serves the React application shell and compiled browser entry point", asyn
   assert.match(bundle, /Código de partida/);
   assert.doesNotMatch(bundle, /Identidad local|Regenerar identidad local/);
   assert.match(bundle, /Proponer penalización/);
-  assert.match(bundle, /Finalizar partida/);
+  assert.doesNotMatch(bundle, /Finalizar partida/);
+  assert.match(bundle, /Editar nombre/);
 
 });
 
@@ -274,11 +275,13 @@ test("proposes and unanimously approves a card return", async () => {
   assert.equal(accepted.game.proposals[0].status, "applied");
 });
 
-test("finishes a game manually", async () => {
+test("rejects manual game finalization", async () => {
   const game = await createTestGame();
   const result = await act(game.id, { type: "finish", playerId: "p1" });
 
-  assert.equal(result.game.status, "finished");
+  assert.equal(result.response.status, 422);
+  const current = await fetch(`${baseUrl}/api/games/${game.id}`);
+  assert.equal((await current.json()).status, "active");
 });
 
 test("rejects invalid game setup and unknown routes", async () => {

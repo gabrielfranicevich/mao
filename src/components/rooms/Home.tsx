@@ -6,6 +6,7 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
   const [initialHandSize, setInitialHandSize] = useState(5);
   const [code, setCode] = useState(inviteCode ?? "");
   const [showSettings, setShowSettings] = useState(false);
+  const [editingName, setEditingName] = useState(false);
 
   useEffect(() => {
     if (inviteCode) setCode(inviteCode);
@@ -20,6 +21,14 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
     const nextName = draftName.trim();
     if (!nextName) return;
     onNameChange(nextName);
+  }
+
+  function saveName(event) {
+    event.preventDefault();
+    const nextName = draftName.trim();
+    if (!nextName) return;
+    onNameChange(nextName);
+    setEditingName(false);
   }
 
   function create() {
@@ -67,7 +76,33 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
     <main>
       <header>
         <h1>Mao</h1>
-        <p>Jugando como {name}</p>
+        {editingName ? (
+          <form onSubmit={saveName}>
+            <label>
+              Nombre
+              <input
+                autoComplete="nickname"
+                value={draftName}
+                onChange={(event) => setDraftName(event.target.value)}
+                maxLength={64}
+                required
+                autoFocus
+              />
+            </label>
+            <button type="submit" disabled={busy || !draftName.trim()}>Guardar</button>
+            <button type="button" onClick={() => {
+              setDraftName(name);
+              setEditingName(false);
+            }}>Cancelar</button>
+          </form>
+        ) : (
+          <p>
+            Jugando como {name}{' '}
+            <button type="button" onClick={() => setEditingName(true)} disabled={busy}>
+              Editar nombre
+            </button>
+          </p>
+        )}
       </header>
       <section aria-labelledby="create-room-heading">
         <h2 id="create-room-heading">Crear partida</h2>

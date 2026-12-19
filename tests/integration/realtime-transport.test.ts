@@ -147,3 +147,40 @@ test("uses WebSocket for low-latency draws and sends private updates to each pla
     guestSocket.disconnect();
   }
 });
+
+
+test("finishes a game only after every player disconnects", async () => {
+  const host = await createRoom("Disconnect host");
+  const { guest, started } = await startRoom(host, "Disconnect guest");
+  const hostSocket = createSocket(host, ["websocket"]);
+  const guestSocket = createSocket(guest, ["websocket"]);
+
+  try {
+    const hostInitialState = waitForEvent(hostSocket, "game:state");
+    hostSocket.connect();
+    await hostInitialState;
+
+    const guestInitialState = waitForEvent(guestSocket, "game:state");
+    guestSocket.connect();
+    await guestInitialState;
+
+    guestSocket.disconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const whileHostConnected = await fetch(baseUrl + "/api/games/" + started.game.id, {
+      headers: { authorization: "Bearer " + host.token }
+    });
+    assert.equal((await whileHostConnected.json()).status, "active");
+
+    hostSocket.disconnect();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    const afterEveryoneLeft = await fetch(baseUrl + "/api/games/" + started.game.id, {
+      headers: { authorization: "Bearer " + host.token }
+    });
+    assert.equal((await afterEveryoneLeft.json()).status, "finished");
+  } finally {
+    hostSocket.disconnect();
+    guestSocket.disconnect();
+  }
+});

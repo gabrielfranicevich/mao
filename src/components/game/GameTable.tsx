@@ -144,14 +144,6 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
             actionMode={contextualAction}
             onCancel={() => setContextualAction(null)}
           />
-          <section>
-            <h2>Partida</h2>
-            <button type="button" onClick={() => {
-              if (window.confirm("¿Finalizar la partida? Las propuestas pendientes serán rechazadas.")) {
-                onAction({ type: "finish", playerId: player.id });
-              }
-            }}>Finalizar partida</button>
-          </section>
         </>
       )}
     </main>

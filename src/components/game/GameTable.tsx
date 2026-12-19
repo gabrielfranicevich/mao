@@ -5,19 +5,21 @@ import { PlayingCard } from "./Card";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
 
-export function GameTable({ game, room, player, presence, onAction }) {
+export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [selectedCardIndex, setSelectedCardIndex] = useState(null);
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
   const [contextualAction, setContextualAction] = useState(null);
   const lastPlayer = game.players.find((candidate) => candidate.id === game.tableCardPlayerId);
   const ownHand = game.hand ?? [];
 
-  function playCard(card, index) {
+  function playCard(card) {
     if (game.status !== "active") return;
-    setSelectedCardIndex(index);
     onAction({ type: "play-card", playerId: player.id, card });
   }
+
+  const recoveryPending = game.proposals.some((proposal) =>
+    proposal.kind === "penalty" && proposal.status === "pending" && proposal.recoverPlayedCard
+  );
 
   return (
     <main
@@ -37,6 +39,7 @@ export function GameTable({ game, room, player, presence, onAction }) {
       <header>
         <h1>Mao · Sala {room.code}</h1>
         <p>Partida {game.status === "active" ? "en curso" : "finalizada"}</p>
+        <button type="button" onClick={onLeave}>Salir de la partida</button>
         <p>
           Mazo: {game.config.deckMode === "random" ? "aleatorio" : "sin repetición"}
           {" · "}
@@ -51,11 +54,11 @@ export function GameTable({ game, room, player, presence, onAction }) {
           aria-controls="table-history"
           onClick={() => setHistoryOpen((open) => !open)}
         >
-          Carta superior: {cardLabel(game.tableCard)} · {lastPlayer?.name ?? "Carta inicial neutral"}
+          {cardLabel(game.tableCard)} · {lastPlayer?.name ?? ""}
         </button>
         {historyOpen && (
           <section id="table-history" aria-label="Historial de cartas jugadas">
-            <h3>Historial de cartas jugadas ({game.tableHistory.length})</h3>
+            <h3>Historial: ({game.tableHistory.length})</h3>
             <ol>
               {game.tableHistory.slice(-50).reverse().map((entry) => {
                 const owner = game.players.find((candidate) => candidate.id === entry.playerId);
@@ -71,7 +74,7 @@ export function GameTable({ game, room, player, presence, onAction }) {
         )}
         <button
           type="button"
-          disabled={game.status !== "active"}
+          disabled={game.status !== "active" || recoveryPending}
           onClick={() => onAction({
             type: "draw-card",
             playerId: player.id,
@@ -89,16 +92,14 @@ export function GameTable({ game, room, player, presence, onAction }) {
               <li key={card.suit + "-" + card.value + "-" + index}>
                 <PlayingCard
                   card={card}
-                  disabled={game.status !== "active"}
-                  selected={selectedCardIndex === index}
-                  onClick={() => setSelectedCardIndex(index)}
-                  onDoubleClick={() => playCard(card, index)}
+                  disabled={game.status !== "active" || recoveryPending}
+                  onClick={() => playCard(card)}
                 />
               </li>
             ))}
           </ul>
         )}
-        <p>Un toque selecciona una carta. Hacé doble click para jugarla.</p>
+        {recoveryPending && <p role="status">La partida está pausada hasta resolver la penalización pendiente de recuperación.</p>}
       </section>
       <PlayerStatus
         players={game.players}

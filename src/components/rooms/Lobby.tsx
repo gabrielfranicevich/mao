@@ -1,14 +1,17 @@
 import React from "react";
 
-export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, busy }) {
+export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onKick, busy }) {
   const connected = new Map((presence ?? []).map((entry) => [entry.id, entry.connected]));
   const isHost = player.id === room.hostPlayerId;
+  const inviteUrl = window.location.origin + "/" + room.code;
+
   return (
     <main>
       <header>
         <h1>Sala {room.code}</h1>
-        <p>Compartí el código para que otros jugadores se unan.</p>
+        <p>Compartí el código o este enlace para que otros jugadores se unan.</p>
         <p><strong>{room.code}</strong></p>
+        <p><a href={inviteUrl}>{inviteUrl}</a></p>
       </header>
       <section>
         <h2>Configuración</h2>
@@ -25,6 +28,9 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, bus
               {entry.id === room.hostPlayerId ? " (anfitrión)" : ""}
               {entry.id === player.id ? " (vos)" : ""}
               {" — "}{connected.has(entry.id) ? (connected.get(entry.id) ? "conectado" : "desconectado") : "estado desconocido"}
+              {isHost && room.status === "waiting" && entry.id !== player.id && (
+                <button type="button" disabled={busy} onClick={() => onKick(entry.id)}>Expulsar</button>
+              )}
             </li>
           ))}
         </ul>
@@ -39,7 +45,7 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, bus
       )}
       <p>
         <button type="button" onClick={onRefresh} disabled={busy}>Actualizar sala</button>
-        <button type="button" onClick={onLeave}>Salir de la sala</button>
+        <button type="button" onClick={onLeave} disabled={busy}>Salir de la sala</button>
       </p>
     </main>
   );

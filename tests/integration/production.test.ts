@@ -46,6 +46,10 @@ test("serves the React application shell and compiled browser bundle without sty
   const bundleResponse = await fetch(baseUrl + scriptPath);
   assert.equal(bundleResponse.status, 200);
   const bundle = await bundleResponse.text();
-  assert.match(bundle, /Crear una sala/);
-  assert.match(bundle, /Unirse a una sala/);
+  assert.match(bundle, /Nombre/);
+  assert.match(bundle, /Configuración de creación/);
+  assert.match(bundle, /Partidas disponibles/);
+  assert.match(bundle, /mao-player-name/);
+  assert.match(bundle, /Código de partida/);
+  assert.doesNotMatch(bundle, /Identidad local|Regenerar identidad local/);
 });

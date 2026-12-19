@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import { createApp } from "../../src/server.mjs";
 import { io as createSocket } from "socket.io-client";
+import { RoomService } from "../../src/services/rooms/room-service.ts";
 
 process.env.MAO_ENABLE_DIRECT_GAMES = "true";
 
@@ -70,6 +71,31 @@ test("does not restore rooms, sessions, or games after a server restart", async 
     assert.equal(gameResponse.status, 404);
   } finally {
     await restarted.close();
+  }
+});
+
+
+test("returns a gone response when an active room has lost its game state", async () => {
+  const roomService = new RoomService();
+  const created = await roomService.create({
+    name: "Orphaned Host",
+    config: { deckMode: "non-repeating", initialHandSize: 2 }
+  });
+  const guest = await roomService.join(created.room.code, "Orphaned Guest");
+  created.room.status = "active";
+  await roomService.attachGame(created.room.id, "00000000-0000-4000-8000-000000000000");
+
+  const isolated = await createApp({ roomService, games: new Map() });
+  await isolated.listen({ port: 0, host: "127.0.0.1" });
+  try {
+    const address = isolated.server.address();
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/rooms/${created.room.id}`, {
+      headers: { authorization: `Bearer ${guest.token}` }
+    });
+    assert.equal(response.status, 410);
+    assert.deepEqual(await response.json(), { error: "Game no longer exists" });
+  } finally {
+    await isolated.close();
   }
 });
 
@@ -171,7 +197,9 @@ test("serves the React application shell and compiled browser entry point", asyn
   const bundleResponse = await fetch(baseUrl + scriptPath);
   const bundle = await bundleResponse.text();
   assert.equal(bundleResponse.status, 200);
-  assert.match(bundle, /Crear una sala/);
+  assert.match(bundle, /Crear partida/);
+  assert.match(bundle, /Código de partida/);
+  assert.doesNotMatch(bundle, /Identidad local|Regenerar identidad local/);
   assert.match(bundle, /Proponer penalización/);
   assert.match(bundle, /Finalizar partida/);
 
@@ -207,7 +235,6 @@ test("proposes and approves a penalty through the API", async () => {
   });
   const proposal = proposed.game.proposals[0];
 
-  await act(game.id, { type: "vote-penalty", proposalId: proposal.id, voterId: "p1", approve: true });
   const accepted = await act(game.id, {
     type: "vote-penalty",
     proposalId: proposal.id,
@@ -389,18 +416,34 @@ test("synchronizes public and private game state over authenticated room sockets
     const disconnectedPresence = await disconnectedPresencePromise;
     assert.equal(disconnectedPresence.players.find((player) => player.id === guest.player.id).connected, false);
 
+    const hostCardWhileGuestOffline = hostState.private.hand[0];
+    const hostOfflineUpdate = await hostSocket.emitWithAck("game:action", {
+      type: "play-card",
+      playerId: host.player.id,
+      card: hostCardWhileGuestOffline
+    });
+    assert.deepEqual(hostOfflineUpdate, { ok: true });
+
     const recoveredStatePromise = nextSocketEvent(guestSocket, "game:state");
     await connectRoomSocket(guestSocket);
     const recoveredState = await recoveredStatePromise;
     assert.equal(recoveredState.private.playerId, guest.player.id);
     assert.equal(recoveredState.private.hand.length, 1);
-    assert.equal(recoveredState.public.tableCardPlayerId, guest.player.id);
+    assert.equal(recoveredState.public.tableCardPlayerId, host.player.id);
+    assert.deepEqual(recoveredState.public.tableCard, hostCardWhileGuestOffline);
+
+    const roomAfterReconnect = await fetch(`${baseUrl}/api/rooms/${host.room.id}`, {
+      headers: { authorization: `Bearer ${guest.token}` }
+    });
+    const roomAfterReconnectState = await roomAfterReconnect.json();
+    assert.equal(roomAfterReconnectState.room.players.length, 2);
+    assert.equal(roomAfterReconnectState.player.id, guest.player.id);
 
     const concurrent = await Promise.all([
       hostSocket.emitWithAck("game:action", {
         type: "play-card",
         playerId: host.player.id,
-        card: hostState.private.hand[0]
+        card: hostState.private.hand[1]
       }),
       guestSocket.emitWithAck("game:action", {
         type: "play-card",
@@ -415,8 +458,8 @@ test("synchronizes public and private game state over authenticated room sockets
     });
     assert.equal(finalResponse.status, 200);
     const finalState = await finalResponse.json();
-    assert.deepEqual(finalState.players.map((player) => player.handCount), [2, 0]);
-    assert.equal(finalState.tableHistory.length, 4);
+    assert.deepEqual(finalState.players.map((player) => player.handCount), [1, 0]);
+    assert.equal(finalState.tableHistory.length, 5);
 
     const restUpdatePromise = nextSocketEvent(guestSocket, "game:state");
     const restAction = await fetch(baseUrl + "/api/games/" + game.id + "/actions", {
@@ -433,7 +476,7 @@ test("synchronizes public and private game state over authenticated room sockets
     });
     assert.equal(restAction.status, 200);
     const restUpdate = await restUpdatePromise;
-    assert.equal(restUpdate.public.tableHistory.length, 5);
+    assert.equal(restUpdate.public.tableHistory.length, 6);
     assert.equal(restUpdate.public.tableCardPlayerId, host.player.id);
   } finally {
     hostSocket.disconnect();

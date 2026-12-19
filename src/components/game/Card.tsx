@@ -1,7 +1,7 @@
 import React from "react";
 import { cardLabel } from "../../services/api";
 
-export function PlayingCard({ card, onClick, onDoubleClick, disabled = false, selected = false }) {
+export function PlayingCard({ card, onClick, disabled = false }) {
   const suitSymbols = {
     oros: "♦",
     copas: "♥",
@@ -13,9 +13,7 @@ export function PlayingCard({ card, onClick, onDoubleClick, disabled = false, se
       type="button"
       disabled={disabled}
       onClick={onClick}
-      onDoubleClick={onDoubleClick}
-      aria-label={cardLabel(card)}
-      aria-pressed={selected}
+      aria-label={"Jugar " + cardLabel(card)}
     >
       <span>{card.value}</span>
       <span aria-hidden="true"> {suitSymbols[card.suit]}</span>

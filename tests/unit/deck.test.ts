@@ -70,3 +70,12 @@ test("returning cards is a no-op in random mode", () => {
 
   assert.equal(availableCardCount(deck), Number.POSITIVE_INFINITY);
 });
+
+test("random mode independently samples every card identity across evenly spaced inputs", () => {
+  let index = 0;
+  const deck = createDeck("random", () => index++ / DECK_SIZE);
+  const cards = Array.from({ length: DECK_SIZE }, () => drawCard(deck));
+  const identities = new Set(cards.map((card) => `${card.suit}:${card.value}`));
+
+  assert.equal(identities.size, DECK_SIZE);
+});

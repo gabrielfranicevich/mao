@@ -36,7 +36,6 @@ export function createRealtimeServer(server, dependencies) {
     pingTimeout: 20000
   });
   const { roomService } = dependencies;
-  const connections = new Map();
   let shuttingDown = false;
 
   io.shutdown = () => {
@@ -56,6 +55,14 @@ export function createRealtimeServer(server, dependencies) {
       if (!(await roomService.isMember(roomId, player.id))) {
         return next(new Error("Player does not belong to this room"));
       }
+      const room = await roomService.get(roomId);
+      if (!room) return next(new Error("Room not found"));
+      if (room.status === "active") {
+        const gameId = await roomService.getGameId(roomId);
+        if (!gameId || !(await dependencies.getGame(gameId))) {
+          return next(new Error("Game no longer exists"));
+        }
+      }
       socket.data.player = player;
       socket.data.roomId = roomId;
       next();
@@ -67,13 +74,14 @@ export function createRealtimeServer(server, dependencies) {
   async function emitPresence(roomId) {
     const room = await roomService.get(roomId);
     if (!room) return;
-    const roomConnections = connections.get(roomId) ?? new Map();
+    const sockets = await io.in(roomId).fetchSockets();
+    const connectedPlayers = new Set(sockets.map((socket) => socket.data.player?.id).filter(Boolean));
     io.to(roomId).emit("room:presence", {
       roomId,
       players: room.players.map((player) => ({
         id: player.id,
         name: player.name,
-        connected: (roomConnections.get(player.id) ?? 0) > 0
+        connected: connectedPlayers.has(player.id)
       }))
     });
   }
@@ -118,57 +126,53 @@ export function createRealtimeServer(server, dependencies) {
     await emitPresence(roomId);
   };
   io.broadcastGameState = emitGameState;
+  io.disconnectPlayer = async (roomId, playerId) => {
+    const sockets = await io.in(roomId).fetchSockets();
+    for (const socket of sockets) {
+      if (socket.data.player.id === playerId) socket.disconnect(true);
+    }
+  };
 
-  io.on("connection", async (socket) => {
+  io.on("connection", (socket) => {
     const { roomId, player } = socket.data;
-    socket.join(roomId);
-    const roomConnections = connections.get(roomId) ?? new Map();
-    roomConnections.set(player.id, (roomConnections.get(player.id) ?? 0) + 1);
-    connections.set(roomId, roomConnections);
+    Promise.resolve(socket.join(roomId)).then(async () => {
+      socket.on("game:action", async (payload, acknowledge) => {
+        const respond = typeof acknowledge === "function" ? acknowledge : () => {};
+        const parsed = dependencies.actionSchema.safeParse(payload);
+        if (!parsed.success) {
+          respond({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid game action" });
+          return;
+        }
+        if (actorIdFor(parsed.data) !== player.id) {
+          respond({ ok: false, error: "Cannot act as another player" });
+          return;
+        }
 
-    await emitRoomSnapshot(socket);
+        try {
+          const game = await loadRoomGame(roomId);
+          if (!game) throw new Error("Game has not started");
+          await dependencies.enqueue(game.id, async () => {
+            dependencies.executeAction(game, parsed.data);
+            dependencies.games.set(game.id, game);
+          });
+          respond({ ok: true });
+          await emitGameState(roomId);
+        } catch (error) {
+          respond({ ok: false, error: error.message });
+        }
+      });
 
-    socket.on("game:action", async (payload, acknowledge) => {
-      const respond = typeof acknowledge === "function" ? acknowledge : () => {};
-      const parsed = dependencies.actionSchema.safeParse(payload);
-      if (!parsed.success) {
-        respond({ ok: false, error: parsed.error.issues[0]?.message ?? "Invalid game action" });
-        return;
-      }
-      if (actorIdFor(parsed.data) !== player.id) {
-        respond({ ok: false, error: "Cannot act as another player" });
-        return;
-      }
+      socket.on("disconnect", () => {
+        if (shuttingDown) return;
+        emitPresence(roomId).catch(() => {});
+      });
 
       try {
-        const game = await loadRoomGame(roomId);
-        if (!game) throw new Error("Game has not started");
-        await dependencies.enqueue(game.id, async () => {
-          dependencies.executeAction(game, parsed.data);
-          dependencies.games.set(game.id, game);
-        });
-        respond({ ok: true });
-        await emitGameState(roomId);
-      } catch (error) {
-        respond({ ok: false, error: error.message });
+        await emitRoomSnapshot(socket);
+      } catch {
+        socket.disconnect(true);
       }
-    });
-
-    socket.on("disconnect", async () => {
-      const currentConnections = connections.get(roomId);
-      if (currentConnections) {
-        const count = (currentConnections.get(player.id) ?? 1) - 1;
-        if (count > 0) currentConnections.set(player.id, count);
-        else currentConnections.delete(player.id);
-        if (currentConnections.size === 0) connections.delete(roomId);
-      }
-      if (shuttingDown) return;
-      try {
-        await emitPresence(roomId);
-      } catch (error) {
-        if (!shuttingDown) throw error;
-      }
-    });
+    }).catch(() => socket.disconnect(true));
   });
 
   return io;

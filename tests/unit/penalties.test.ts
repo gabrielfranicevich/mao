@@ -49,7 +49,7 @@ test("can reserve the target player's most recently played card", () => {
 test("requires a recent played card when recovery is requested", () => {
   const game = makeGame();
 
-  assert.throws(() => proposePenalty(game, "p1", "p2", 1, true), /no recently played card/);
+  assert.throws(() => proposePenalty(game, "p1", "p2", 1, true), /current table card/);
 });
 
 test("allows only one pending proposal at a time", () => {

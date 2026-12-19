@@ -1,41 +1,92 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
-export function Home({ onCreate, onJoin, busy }) {
-  const [name, setName] = useState("");
+export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, inviteCode }) {
+  const [draftName, setDraftName] = useState(name);
   const [deckMode, setDeckMode] = useState("non-repeating");
   const [initialHandSize, setInitialHandSize] = useState(5);
-  const [code, setCode] = useState("");
-  const [joinName, setJoinName] = useState("");
+  const [code, setCode] = useState(inviteCode ?? "");
+  const [showSettings, setShowSettings] = useState(false);
 
-  function create(event) {
+  useEffect(() => {
+    if (inviteCode) setCode(inviteCode);
+  }, [inviteCode]);
+
+  useEffect(() => {
+    setDraftName(name);
+  }, [name]);
+
+  function confirmName(event) {
     event.preventDefault();
+    const nextName = draftName.trim();
+    if (!nextName) return;
+    onNameChange(nextName);
+  }
+
+  function create() {
     onCreate({
-      name: name.trim(),
       config: { deckMode, initialHandSize: Number(initialHandSize) }
     });
   }
 
-  function join(event) {
-    event.preventDefault();
-    onJoin(code.trim().toUpperCase(), joinName.trim());
+  function join() {
+    const roomCode = code.trim().toUpperCase();
+    if (!roomCode) {
+      onShowList();
+      return;
+    }
+    onJoin(roomCode);
+  }
+
+  if (!name) {
+    return (
+      <main>
+        <header>
+          <h1>Mao</h1>
+        </header>
+        <form onSubmit={confirmName}>
+          <label>
+            Nombre
+            <input
+              autoComplete="nickname"
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
+              maxLength={64}
+              required
+              autoFocus
+            />
+          </label>
+          <button type="submit" disabled={busy || !draftName.trim()}>
+            Continuar
+          </button>
+        </form>
+      </main>
+    );
   }
 
   return (
     <main>
       <header>
         <h1>Mao</h1>
-        <p>Partidas multijugador con baraja española.</p>
+        <p>Jugando como {name}</p>
       </header>
       <section aria-labelledby="create-room-heading">
-        <h2 id="create-room-heading">Crear una sala</h2>
-        <form onSubmit={create}>
-          <p>
-            <label>
-              Tu nombre
-              <input value={name} onChange={(event) => setName(event.target.value)} maxLength={64} required />
-            </label>
-          </p>
-          <p>
+        <h2 id="create-room-heading">Crear partida</h2>
+        <div>
+          <button type="button" onClick={create} disabled={busy}>
+            Crear
+          </button>
+          <button
+            type="button"
+            aria-label="Configuración de creación"
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((value) => !value)}
+            disabled={busy}
+          >
+            ⚙
+          </button>
+        </div>
+        {showSettings && (
+          <form onSubmit={(event) => { event.preventDefault(); setShowSettings(false); }}>
             <label>
               Modo de mazo
               <select value={deckMode} onChange={(event) => setDeckMode(event.target.value)}>
@@ -43,33 +94,35 @@ export function Home({ onCreate, onJoin, busy }) {
                 <option value="random">Aleatorio</option>
               </select>
             </label>
-          </p>
-          <p>
             <label>
               Cartas iniciales por jugador
-              <input type="number" min="0" max="1000" value={initialHandSize} onChange={(event) => setInitialHandSize(event.target.value)} required />
+              <input
+                type="number"
+                min="0"
+                max="1000"
+                value={initialHandSize}
+                onChange={(event) => setInitialHandSize(event.target.value)}
+                required
+              />
             </label>
-          </p>
-          <button type="submit" disabled={busy}>Crear sala</button>
-        </form>
+            <button type="submit">Guardar configuración</button>
+          </form>
+        )}
       </section>
       <section aria-labelledby="join-room-heading">
-        <h2 id="join-room-heading">Unirse a una sala</h2>
-        <form onSubmit={join}>
-          <p>
-            <label>
-              Código de sala
-              <input value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} maxLength={8} minLength={8} required />
-            </label>
-          </p>
-          <p>
-            <label>
-              Tu nombre
-              <input value={joinName} onChange={(event) => setJoinName(event.target.value)} maxLength={64} required />
-            </label>
-          </p>
-          <button type="submit" disabled={busy}>Unirse</button>
-        </form>
+        <h2 id="join-room-heading">Unirse a partida</h2>
+        <div>
+          <button type="button" onClick={join} disabled={busy}>
+            Unirse
+          </button>
+          <input
+            aria-label="Código de partida"
+            value={code}
+            onChange={(event) => setCode(event.target.value.toUpperCase())}
+            maxLength={8}
+            placeholder="Código de partida"
+          />
+        </div>
       </section>
     </main>
   );

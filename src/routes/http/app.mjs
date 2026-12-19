@@ -6,13 +6,13 @@ import { fileURLToPath } from "node:url";
 import { dirname, extname, resolve, sep } from "node:path";
 import { readFile } from "node:fs/promises";
 import { createGame } from "../../services/game/game.ts";
+import { returnCard } from "../../services/cards/deck.ts";
 import { drawCardForPlayer, playCard } from "../../services/game/actions.ts";
 import { proposePenalty, votePenaltyProposal } from "../../services/penalties/penalties.ts";
 import { proposeCardReturn, voteCardReturnProposal } from "../../services/mercy/mercy.ts";
 import { finishGame } from "../../services/game/lifecycle.ts";
 import { createRealtimeServer } from "../realtime/realtime.mjs";
 
-const games = new Map();
 const projectDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 
 
@@ -39,9 +39,13 @@ const roomCreateSchema = z.object({
   config: z.object({
     deckMode: z.enum(["random", "non-repeating"]),
     initialHandSize: z.number().int().min(0).max(1000).optional()
-  }).strict()
+  }).strict(),
+  deviceIdentityId: z.string().uuid().optional()
 }).strict();
-const roomJoinSchema = z.object({ name: z.string().trim().min(1).max(64) }).strict();
+const roomJoinSchema = z.object({
+  name: z.string().trim().min(1).max(64),
+  deviceIdentityId: z.string().uuid().optional()
+}).strict();
 
 const gameConfigResponseSchema = z.object({
   deckMode: z.enum(["random", "non-repeating"]),
@@ -182,10 +186,10 @@ function executeAction(game, body) {
 
 export async function createApp(options = {}) {
   const app = Fastify({ logger: false, bodyLimit: 65536 });
-  const games = new Map();
+  const games = options.games ?? new Map();
   const queues = new Map();
   const directGamesEnabled = process.env.MAO_ENABLE_DIRECT_GAMES === "true" && process.env.NODE_ENV !== "production";
-  const roomService = new RoomService();
+  const roomService = options.roomService ?? new RoomService();
 
   const io = createRealtimeServer(app.server, {
     roomService,
@@ -214,6 +218,15 @@ export async function createApp(options = {}) {
 
   app.get("/", async (_request, reply) => reply.type("text/html; charset=utf-8").send(await readFile(resolve(projectDirectory, "dist/index.html"), "utf8")));
 
+  app.get("/:code", async (request, reply) => {
+    if (!/^[A-Fa-f0-9]{8}$/.test(request.params.code)) {
+      return reply.code(404).send({ error: "Not found" });
+    }
+    return reply.type("text/html; charset=utf-8").send(
+      await readFile(resolve(projectDirectory, "dist/index.html"), "utf8")
+    );
+  });
+
   app.get("/health", async () => ({ status: "ok", service: "mao" }));
   app.get("/api/health", async () => ({
     status: "ok",
@@ -235,15 +248,85 @@ export async function createApp(options = {}) {
     }
   });
 
+  app.get("/api/rooms", async () => ({ rooms: await roomService.listWaiting() }));
+
   app.post("/api/rooms/:code/join", async (request, reply) => {
     const parsed = roomJoinSchema.safeParse(request.body);
     if (!parsed.success) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid player name" });
     }
     try {
-      const joined = await roomService.join(request.params.code, parsed.data.name);
+      const joined = await roomService.join(request.params.code, parsed.data.name, parsed.data.deviceIdentityId);
       await io.broadcastRoomUpdate(joined.room.id);
       return reply.code(200).send(guestSessionResponseSchema.parse(joined));
+    } catch (error) {
+      const status = error instanceof RangeError ? 404 : 409;
+      return reply.code(status).send({ error: error.message });
+    }
+  });
+
+  function removePlayerFromGame(game, playerId) {
+    const index = game.players.findIndex((candidate) => candidate.id === playerId);
+    if (index === -1) return;
+    const [player] = game.players.splice(index, 1);
+    for (const card of player.hand) returnCard(game.deck, card);
+
+    for (const proposal of game.proposals) {
+      if (proposal.status !== "pending") continue;
+      const participantLeft = proposal.proposerId === playerId || proposal.targetPlayerId === playerId;
+      if (!participantLeft) continue;
+      proposal.status = "rejected";
+      if (proposal.kind === "penalty" && proposal.reservedCard) {
+        returnCard(game.deck, proposal.reservedCard);
+      }
+    }
+
+    if (game.players.length < 2 && game.status === "active") {
+      for (const proposal of game.proposals) {
+        if (proposal.status !== "pending") continue;
+        proposal.status = "rejected";
+        if (proposal.kind === "penalty" && proposal.reservedCard) {
+          returnCard(game.deck, proposal.reservedCard);
+        }
+      }
+      game.status = "finished";
+    }
+  }
+
+  app.post("/api/rooms/:id/leave", async (request, reply) => {
+    const player = await roomService.authenticate(request.headers.authorization);
+    if (!player) return reply.code(401).send({ error: "A valid guest session is required" });
+    try {
+      const room = await roomService.get(request.params.id);
+      if (!room || !(await roomService.isMember(room.id, player.id))) {
+        return reply.code(404).send({ error: "Room not found" });
+      }
+      const gameId = await roomService.getGameId(room.id);
+      if (gameId && games.has(gameId)) {
+        await enqueue(gameId, async () => removePlayerFromGame(games.get(gameId), player.id));
+      }
+      const result = await roomService.leave(room.id, player.id);
+      await io.disconnectPlayer(room.id, player.id);
+      if (result.room) {
+        await io.broadcastRoomUpdate(result.room.id);
+        if (gameId) await io.broadcastGameState(result.room.id);
+      } else if (gameId) {
+        games.delete(gameId);
+      }
+      return reply.code(200).send({ room: result.room });
+    } catch (error) {
+      return reply.code(409).send({ error: error.message });
+    }
+  });
+
+  app.delete("/api/rooms/:id/players/:playerId", async (request, reply) => {
+    const host = await roomService.authenticate(request.headers.authorization);
+    if (!host) return reply.code(401).send({ error: "A valid guest session is required" });
+    try {
+      const result = await roomService.kick(request.params.id, host.id, request.params.playerId);
+      await io.disconnectPlayer(request.params.id, request.params.playerId);
+      await io.broadcastRoomUpdate(request.params.id);
+      return reply.code(200).send({ room: result.room });
     } catch (error) {
       const status = error instanceof RangeError ? 404 : 409;
       return reply.code(status).send({ error: error.message });
@@ -260,6 +343,9 @@ export async function createApp(options = {}) {
     }
     const gameId = await roomService.getGameId(room.id);
     const game = gameId ? games.get(gameId) ?? null : null;
+    if (room.status === "active" && !game) {
+      return reply.code(410).send({ error: "Game no longer exists" });
+    }
     return roomStateResponseSchema.parse({ room, game: game ? serializeGame(game, player.id) : null, player });
   });
 

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
 import { drawIntoHand } from "../../src/services/cards/hands.ts";
+import { playCard } from "../../src/services/game/actions.ts";
 import { proposeCardReturn, voteCardReturnProposal } from "../../src/services/mercy/mercy.ts";
 
 function makeGame() {
@@ -58,4 +59,21 @@ test("does not accept a proposal until every player votes yes", () => {
   voteCardReturnProposal(game, proposal.id, "p2", true);
 
   assert.equal(proposal.status, "pending");
+});
+
+test("revalidates eligibility when the unanimous vote resolves", () => {
+  const game = makeGame();
+  const target = game.players[1]!;
+  const proposal = proposeCardReturn(game, "p1", "p2", 50);
+
+  playCard(game, "p2", target.hand[0]!);
+  assert.equal(target.hand.length, 10);
+
+  voteCardReturnProposal(game, proposal.id, "p1", true);
+  voteCardReturnProposal(game, proposal.id, "p2", true);
+  voteCardReturnProposal(game, proposal.id, "p3", true);
+
+  assert.equal(proposal.status, "rejected");
+  assert.equal(target.hand.length, 10);
+  assert.equal(proposal.returnedCount, undefined);
 });

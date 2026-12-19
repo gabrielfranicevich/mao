@@ -91,6 +91,10 @@ export function resolveCardReturnProposal(
   }
 
   const target = getPlayer(game, proposal.targetPlayerId);
+  if (target.hand.length <= game.config.initialHandSize * 2) {
+    proposal.status = "rejected";
+    return proposal;
+  }
   const returnCount = Math.ceil(target.hand.length * proposal.percentage / 100);
   const indexes = Array.from({ length: target.hand.length }, (_, index) => index);
   const selectedIndexes: number[] = [];

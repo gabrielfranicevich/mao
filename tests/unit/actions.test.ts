@@ -3,6 +3,8 @@ import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
 import { drawCardForPlayer, playCard } from "../../src/services/game/actions.ts";
 import { availableCardCount } from "../../src/services/cards/deck.ts";
+import { proposePenalty } from "../../src/services/penalties/penalties.ts";
+import { proposeCardReturn } from "../../src/services/mercy/mercy.ts";
 
 function makeGame() {
   return createGame({
@@ -77,4 +79,43 @@ test("rejects unknown players and finished games", () => {
   assert.throws(() => playCard(game, "missing", game.players[0]!.hand[0]!), /does not belong/);
   game.status = "finished";
   assert.throws(() => playCard(game, "p1", game.players[0]!.hand[0]!), /not active/);
+});
+
+test("allows normal play and drawing while a non-recovery penalty is pending", () => {
+  const game = makeGame();
+  proposePenalty(game, "p1", "p2", 1, false);
+
+  const card = game.players[0]!.hand[0]!;
+  assert.deepEqual(playCard(game, "p1", card), card);
+  assert.equal(drawCardForPlayer(game, "p2") !== undefined, true);
+});
+
+test("does not block drawing or playing while a card-return proposal is pending", () => {
+  const game = createGame({
+    id: "mercy-game",
+    players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
+    config: { deckMode: "non-repeating", initialHandSize: 5 },
+    random: () => 0
+  });
+  drawCardForPlayer(game, "p2", 6);
+  proposeCardReturn(game, "p1", "p2", 25);
+
+  assert.ok(playCard(game, "p1", game.players[0]!.hand[0]!));
+  assert.ok(drawCardForPlayer(game, "p2"));
+});
+
+test("preserves the central pile history when players play successive cards", () => {
+  const game = makeGame();
+  const neutralCard = game.tableCard;
+  const firstCard = game.players[0]!.hand[0]!;
+  const secondCard = game.players[1]!.hand[0]!;
+
+  playCard(game, "p1", firstCard);
+  playCard(game, "p2", secondCard);
+
+  assert.equal(game.tableHistory.length, 3);
+  assert.deepEqual(game.tableHistory.map((entry) => entry.card), [neutralCard, firstCard, secondCard]);
+  assert.deepEqual(game.tableHistory.map((entry) => entry.playerId), [null, "p1", "p2"]);
+  assert.deepEqual(game.tableCard, secondCard);
+  assert.equal(game.tableCardPlayerId, "p2");
 });

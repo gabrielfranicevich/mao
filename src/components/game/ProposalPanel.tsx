@@ -1,9 +1,14 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, actionMode, onCancel }) {
   const [penaltyCount, setPenaltyCount] = useState(1);
   const [recoverPlayedCard, setRecoverPlayedCard] = useState(false);
   const [percentage, setPercentage] = useState("");
+  const canRecoverPlayedCard = targetPlayer?.id === game.tableCardPlayerId;
+
+  useEffect(() => {
+    setRecoverPlayedCard(false);
+  }, [targetPlayer?.id, actionMode]);
 
   function proposePenalty(event) {
     event.preventDefault();
@@ -13,7 +18,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
       proposerId: currentPlayerId,
       targetPlayerId: targetPlayer.id,
       count: Number(penaltyCount),
-      recoverPlayedCard
+      recoverPlayedCard: recoverPlayedCard && canRecoverPlayedCard
     });
     onCancel();
   }
@@ -40,10 +45,12 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
               Cantidad de cartas
               <input type="number" min="1" max="1000" value={penaltyCount} onChange={(event) => setPenaltyCount(event.target.value)} required />
             </label>
-            <label>
-              <input type="checkbox" checked={recoverPlayedCard} onChange={(event) => setRecoverPlayedCard(event.target.checked)} />
-              Recuperar también la última carta jugada, si está disponible
-            </label>
+            {canRecoverPlayedCard && (
+              <label>
+                <input type="checkbox" checked={recoverPlayedCard} onChange={(event) => setRecoverPlayedCard(event.target.checked)} />
+                Recuperar también la carta que acaba de jugar
+              </label>
+            )}
             <button type="submit">Proponer penalización</button>
             <button type="button" onClick={onCancel}>Cancelar</button>
           </form>
@@ -71,7 +78,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
               const proposer = game.players.find((player) => player.id === proposal.proposerId);
               const target = game.players.find((player) => player.id === proposal.targetPlayerId);
               const eligible = proposal.kind === "penalty"
-                ? [proposal.proposerId, proposal.targetPlayerId]
+                ? [proposal.targetPlayerId]
                 : game.players.map((player) => player.id);
               const canVote = proposal.status === "pending"
                 && eligible.includes(currentPlayerId)
@@ -86,7 +93,9 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
                     {" Estado: "}{proposal.status}.
                   </p>
                   <p>
-                    Votos: {Object.keys(proposal.votes).length}/{eligible.length}
+                    {proposal.kind === "penalty"
+                      ? "Aprobación del jugador penalizado: " + (proposal.votes[proposal.targetPlayerId] === undefined ? "pendiente" : proposal.votes[proposal.targetPlayerId] ? "aceptada" : "rechazada")
+                      : "Votos: " + Object.keys(proposal.votes).length + "/" + eligible.length}
                     {proposal.kind === "card-return" && proposal.returnedCount !== undefined
                       ? " · Cartas devueltas: " + proposal.returnedCount
                       : ""}

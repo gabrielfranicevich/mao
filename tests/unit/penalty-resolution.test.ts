@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGame } from "../../src/services/game/game.ts";
-import { playCard } from "../../src/services/game/actions.ts";
+import { drawCardForPlayer, playCard } from "../../src/services/game/actions.ts";
 import { availableCardCount } from "../../src/services/cards/deck.ts";
 import {
   proposePenalty,
@@ -24,7 +24,6 @@ test("resolves an accepted penalty by drawing the requested number of cards", ()
   const before = target.hand.length;
   const proposal = proposePenalty(game, "p1", "p2", 3);
 
-  votePenaltyProposal(game, proposal.id, "p1", true);
   votePenaltyProposal(game, proposal.id, "p2", true);
   assert.equal(target.hand.length, before + 3);
   assert.equal(proposal.status, "applied");
@@ -37,7 +36,6 @@ test("recovers the reserved recently played card when accepted", () => {
   playCard(game, "p2", card);
   const proposal = proposePenalty(game, "p1", "p2", 1, true);
 
-  votePenaltyProposal(game, proposal.id, "p1", true);
   votePenaltyProposal(game, proposal.id, "p2", true);
   assert.equal(target.hand.some((held) => held.suit === card.suit && held.value === card.value), true);
   assert.equal(game.lastPlayedCards.p2, undefined);
@@ -52,7 +50,6 @@ test("restores the previous table card when the current card is recovered", () =
   playCard(game, "p2", played);
 
   const proposal = proposePenalty(game, "p1", "p2", 1, true);
-  votePenaltyProposal(game, proposal.id, "p1", true);
   votePenaltyProposal(game, proposal.id, "p2", true);
 
   assert.deepEqual(game.tableCard, neutral);
@@ -67,7 +64,7 @@ test("keeps the table unchanged when recovery is rejected", () => {
   playCard(game, "p2", played);
   const proposal = proposePenalty(game, "p1", "p2", 1, true);
 
-  votePenaltyProposal(game, proposal.id, "p1", false);
+  votePenaltyProposal(game, proposal.id, "p2", false);
 
   assert.deepEqual(game.tableCard, played);
   assert.equal(game.tableHistory.length, 2);
@@ -75,7 +72,7 @@ test("keeps the table unchanged when recovery is rejected", () => {
 });
 
 
-test("does not rewind the table when another player has played an identical card", () => {
+test("cannot recover a target card after another player has replaced it on the table", () => {
   const game = createGame({
     id: "game",
     players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
@@ -87,43 +84,30 @@ test("does not rewind the table when another player has played an identical card
   playCard(game, "p2", targetCard);
   playCard(game, "p1", laterCard);
 
-  const proposal = proposePenalty(game, "p1", "p2", 1, true);
-  votePenaltyProposal(game, proposal.id, "p1", true);
-  votePenaltyProposal(game, proposal.id, "p2", true);
-
+  assert.throws(() => proposePenalty(game, "p1", "p2", 1, true), /current table card/);
   assert.equal(game.tableCardPlayerId, "p1");
   assert.equal(game.tableHistory.length, 3);
 });
 
-test("does not rewind a later play when a pending recovery targets an older identical card", () => {
-  const game = createGame({
-    id: "game",
-    players: [{ id: "p1", name: "Alice" }, { id: "p2", name: "Bob" }],
-    config: { deckMode: "random", initialHandSize: 2 },
-    random: () => 0
-  });
-  const target = game.players[1]!;
-  const firstCard = target.hand[0]!;
-  const secondCard = target.hand[1]!;
-  playCard(game, "p2", firstCard);
+test("blocks every draw and play while a recovery penalty is pending", () => {
+  const game = makeGame();
+  const targetCard = game.players[1]!.hand[0]!;
+  playCard(game, "p2", targetCard);
   const proposal = proposePenalty(game, "p1", "p2", 1, true);
-  votePenaltyProposal(game, proposal.id, "p1", true);
-  playCard(game, "p2", secondCard);
-  const latestPlayId = game.lastPlayedPlayIds.p2;
-
+  assert.throws(() => playCard(game, "p1", game.players[0]!.hand[0]!), /game is paused/i);
+  assert.throws(() => drawCardForPlayer(game, "p1"), /game is paused/i);
   votePenaltyProposal(game, proposal.id, "p2", true);
 
-  assert.equal(game.tableHistory.length, 3);
-  assert.equal(game.tableCardPlayerId, "p2");
-  assert.equal(game.lastPlayedPlayIds.p2, latestPlayId);
-  assert.ok(game.lastPlayedCards.p2);
+  assert.equal(proposal.status, "applied");
+  assert.equal(game.tableHistory.length, 1);
+  assert.equal(game.tableCardPlayerId, null);
 });
 test("does not resolve rejected or pending proposals", () => {
   const game = makeGame();
   const proposal = proposePenalty(game, "p1", "p2", 1);
 
   assert.throws(() => resolvePenaltyProposal(game, proposal.id), /Accepted penalty/);
-  votePenaltyProposal(game, proposal.id, "p1", false);
+  votePenaltyProposal(game, proposal.id, "p2", false);
   assert.throws(() => resolvePenaltyProposal(game, proposal.id), /Accepted penalty/);
 });
 
@@ -133,7 +117,7 @@ test("restores a reserved card to the available deck when no recovery is applied
   playCard(game, "p2", card);
   const proposal = proposePenalty(game, "p1", "p2", 1, true);
 
-  votePenaltyProposal(game, proposal.id, "p1", false);
+  votePenaltyProposal(game, proposal.id, "p2", false);
 
   assert.equal(availableCardCount(game.deck), 45);
 });

@@ -21,29 +21,34 @@ export class RoomService {
     this.sessions = new Map();
   }
 
-  async create({ name, config }) {
+  async create({ name, config, deviceIdentityId }) {
     const roomId = randomUUID();
     const playerId = randomUUID();
     const token = createToken();
-    const code = createCode();
+    let code = createCode();
+
+    while ([...this.rooms.values()].some((room) => room.code === code)) {
+      code = createCode();
+    }
+
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
     const room = {
       id: roomId,
       code,
       status: "waiting",
-      config,
+      config: { initialHandSize: 5, ...config },
       hostPlayerId: playerId,
       players: [{ id: playerId, name }]
     };
 
     this.rooms.set(roomId, room);
-    this.players.set(playerId, { roomId, id: playerId, name });
-    this.sessions.set(hashToken(token), { playerId, expiresAt });
+    this.players.set(playerId, { roomId, id: playerId, name, deviceIdentityId: deviceIdentityId ?? null });
+    this.sessions.set(hashToken(token), { playerId, expiresAt, deviceIdentityId: deviceIdentityId ?? null });
 
     return { room, player: room.players[0], token };
   }
 
-  async join(code, name) {
+  async join(code, name, deviceIdentityId) {
     const room = [...this.rooms.values()].find((candidate) => candidate.code === code.toUpperCase());
     if (!room) throw new RangeError("Room not found");
     if (room.status !== "waiting") throw new Error("Room has already started");
@@ -54,8 +59,8 @@ export class RoomService {
     const token = createToken();
     const expiresAt = new Date(Date.now() + TOKEN_TTL_MS);
     room.players.push(player);
-    this.players.set(player.id, { roomId: room.id, ...player });
-    this.sessions.set(hashToken(token), { playerId: player.id, expiresAt });
+    this.players.set(player.id, { roomId: room.id, ...player, deviceIdentityId: deviceIdentityId ?? null });
+    this.sessions.set(hashToken(token), { playerId: player.id, expiresAt, deviceIdentityId: deviceIdentityId ?? null });
     return { room, player, token };
   }
 
@@ -71,6 +76,18 @@ export class RoomService {
     return this.rooms.get(roomId) ?? null;
   }
 
+  async listWaiting() {
+    return [...this.rooms.values()]
+      .filter((room) => room.status === "waiting")
+      .map((room) => ({
+        id: room.id,
+        code: room.code,
+        players: room.players.map(({ id, name }) => ({ id, name })),
+        playerCount: room.players.length,
+        config: room.config
+      }));
+  }
+
   async activate(roomId, playerId) {
     const room = await this.get(roomId);
     if (!room) throw new RangeError("Room not found");
@@ -79,6 +96,39 @@ export class RoomService {
     if (room.players.length < 2) throw new Error("At least two players are required");
     room.status = "active";
     return room;
+  }
+
+  async leave(roomId, playerId) {
+    const room = this.rooms.get(roomId);
+    if (!room) throw new RangeError("Room not found");
+    const index = room.players.findIndex((player) => player.id === playerId);
+    if (index === -1) throw new RangeError("Player does not belong to this room");
+
+    const [player] = room.players.splice(index, 1);
+    this.players.delete(playerId);
+    for (const [tokenHash, session] of this.sessions) {
+      if (session.playerId === playerId) this.sessions.delete(tokenHash);
+    }
+
+    if (room.players.length === 0) {
+      this.rooms.delete(roomId);
+      return { room: null, player };
+    }
+
+    if (room.hostPlayerId === playerId) {
+      room.hostPlayerId = room.players[0].id;
+    }
+
+    return { room, player };
+  }
+
+  async kick(roomId, hostPlayerId, targetPlayerId) {
+    const room = this.rooms.get(roomId);
+    if (!room) throw new RangeError("Room not found");
+    if (room.hostPlayerId !== hostPlayerId) throw new Error("Only the room host can remove players");
+    if (room.status !== "waiting") throw new Error("Players cannot be removed after the game starts");
+    if (targetPlayerId === hostPlayerId) throw new Error("The host cannot remove themselves");
+    return this.leave(roomId, targetPlayerId);
   }
 
   async getGameId(roomId) {

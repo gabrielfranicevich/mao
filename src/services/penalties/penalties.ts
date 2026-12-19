@@ -35,13 +35,18 @@ export function proposePenalty(
 
   if (recoverPlayedCard) {
     const lastPlayed = game.lastPlayedCards[targetPlayerId];
+    const lastPlayId = game.lastPlayedPlayIds[targetPlayerId];
 
-    if (!lastPlayed) {
-      throw new Error("Target player has no recently played card to recover");
+    if (
+      !lastPlayed
+      || game.tableCardPlayerId !== targetPlayerId
+      || game.tableHistory.at(-1)?.playId !== lastPlayId
+    ) {
+      throw new Error("Target player has not played the current table card");
     }
 
     reservedCard = takeAvailableCard(game.deck, lastPlayed);
-    reservedPlayId = game.lastPlayedPlayIds[targetPlayerId];
+    reservedPlayId = lastPlayId;
 
     if (!reservedCard) {
       throw new Error("The recently played card is no longer available");
@@ -79,8 +84,8 @@ export function votePenaltyProposal(
     throw new RangeError("Pending penalty proposal not found");
   }
 
-  if (voterId !== proposal.proposerId && voterId !== proposal.targetPlayerId) {
-    throw new RangeError("Only the proposer and target player can vote");
+  if (voterId !== proposal.targetPlayerId) {
+    throw new RangeError("Only the target player can approve or reject a penalty");
   }
 
   if (Object.hasOwn(proposal.votes, voterId)) {
@@ -99,10 +104,7 @@ export function votePenaltyProposal(
     return proposal;
   }
 
-  if (
-    proposal.votes[proposal.proposerId] === true &&
-    proposal.votes[proposal.targetPlayerId] === true
-  ) {
+  if (approve) {
     proposal.status = "accepted";
     resolvePenaltyProposal(game, proposal.id);
   }

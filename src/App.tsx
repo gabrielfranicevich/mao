@@ -98,8 +98,7 @@ export function App() {
     setGame(null);
     setPresence([]);
     navigate("/", true);
-    connect(result.token, result.room.id, result.player);
-  }, [connect, navigate, saveSession]);
+  }, [navigate, saveSession]);
 
   const leaveRoom = useCallback(async () => {
     if (token && roomId) {
@@ -167,7 +166,7 @@ export function App() {
       active = false;
       disconnect();
     };
-  }, [invalidateSession]);
+  }, [connect, disconnect, invalidateSession, inviteCode, roomId, token]);
 
   useEffect(() => () => disconnect(), [disconnect]);
 

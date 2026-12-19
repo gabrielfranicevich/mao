@@ -48,8 +48,9 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
 
   if (!name) {
     return (
-      <main>
-        <header>
+      <main className="home-page name-page">
+        <header className="page-header">
+          <p className="eyebrow">Juego de cartas multijugador</p>
           <h1>Mao</h1>
         </header>
         <form onSubmit={confirmName}>
@@ -73,9 +74,12 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
   }
 
   return (
-    <main>
-      <header>
-        <h1>Mao</h1>
+    <main className="home-page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Juego de cartas multijugador</p>
+          <h1>Mao</h1>
+        </div>
         {editingName ? (
           <form onSubmit={saveName}>
             <label>
@@ -97,19 +101,17 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
           </form>
         ) : (
           <p>
-            Jugando como {name}{' '}
+            Jugando como {name}{" "}
             <button type="button" onClick={() => setEditingName(true)} disabled={busy}>
               Editar nombre
             </button>
           </p>
         )}
       </header>
-      <section aria-labelledby="create-room-heading">
+      <section className="panel" aria-labelledby="create-room-heading">
         <h2 id="create-room-heading">Crear partida</h2>
         <div>
-          <button type="button" onClick={create} disabled={busy}>
-            Crear
-          </button>
+          <button type="button" onClick={create} disabled={busy}>Crear</button>
           <button
             type="button"
             aria-label="Configuración de creación"
@@ -144,12 +146,10 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
           </form>
         )}
       </section>
-      <section aria-labelledby="join-room-heading">
+      <section className="panel" aria-labelledby="join-room-heading">
         <h2 id="join-room-heading">Unirse a partida</h2>
         <div>
-          <button type="button" onClick={join} disabled={busy}>
-            Unirse
-          </button>
+          <button type="button" onClick={join} disabled={busy}>Unirse</button>
           <input
             aria-label="Código de partida"
             value={code}

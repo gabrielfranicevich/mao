@@ -19,6 +19,12 @@ after(async () => {
   await server.close();
 });
 
+test("exposes a healthy production endpoint", async () => {
+  const response = await fetch(baseUrl + "/health");
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { status: "ok", service: "mao" });
+});
+
 test("disables direct game creation in production", async () => {
   const response = await fetch(baseUrl + "/api/games", {
     method: "POST",
@@ -32,14 +38,22 @@ test("disables direct game creation in production", async () => {
   assert.equal(response.status, 404);
 });
 
-test("serves the React application shell and compiled browser bundle without styles", async () => {
+test("serves the React application shell, compiled browser bundle, and stylesheet", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
   assert.equal(response.status, 200);
   assert.match(body, /id="root"/);
   assert.match(body, /<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
-  assert.doesNotMatch(body, /<style|\.css/);
+  assert.match(body, /<link rel="stylesheet" crossorigin href="\/assets\/[^"]+\.css">/);
+
+  const stylePath = body.match(/href="([^"]+\.css)"/)?.[1];
+  assert.ok(stylePath);
+  const styleResponse = await fetch(baseUrl + stylePath);
+  assert.equal(styleResponse.status, 200);
+  const styles = await styleResponse.text();
+  assert.match(styles, /\.app-shell/);
+  assert.match(styles, /@media/);
 
   const scriptPath = body.match(/src="([^"]+\.js)"/)?.[1];
   assert.ok(scriptPath);

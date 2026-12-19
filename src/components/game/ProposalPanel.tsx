@@ -1,5 +1,14 @@
 import React, { useEffect, useState } from "react";
 
+function proposalStatusLabel(status) {
+  return {
+    pending: "pendiente",
+    accepted: "aceptada",
+    rejected: "rechazada",
+    applied: "aplicada"
+  }[status] ?? status;
+}
+
 export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, actionMode, onCancel }) {
   const [penaltyCount, setPenaltyCount] = useState(1);
   const [recoverPlayedCard, setRecoverPlayedCard] = useState(false);
@@ -36,7 +45,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
   }
 
   return (
-    <section aria-labelledby="proposals-heading">
+    <section className="proposals-panel" aria-labelledby="proposals-heading">
       {actionMode === "penalty" && targetPlayer && (
         <section data-player-context aria-label="Formulario de penalización">
           <h3>Penalizar a {targetPlayer.name}</h3>
@@ -90,7 +99,7 @@ export function ProposalPanel({ game, currentPlayerId, onAction, targetPlayer, a
                 <li key={proposal.id}>
                   <p>
                     {summary}: {proposer?.name ?? "Jugador"} propone a {target?.name ?? "jugador"}.
-                    {" Estado: "}{proposal.status}.
+                    {" Estado: "}{proposalStatusLabel(proposal.status)}.
                   </p>
                   <p>
                     {proposal.kind === "penalty"

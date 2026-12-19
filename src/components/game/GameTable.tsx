@@ -5,6 +5,13 @@ import { PlayingCard } from "./Card";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
 
+const suitSymbols = {
+  oros: "◇",
+  copas: "♡",
+  espadas: "♤",
+  bastos: "♧"
+};
+
 export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [selectedPlayerId, setSelectedPlayerId] = useState(null);
@@ -21,8 +28,14 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
     proposal.kind === "penalty" && proposal.status === "pending" && proposal.recoverPlayedCard
   );
 
+  const selectedPlayer = game.players.find((candidate) => candidate.id === selectedPlayerId);
+  const selectedActions = selectedPlayer
+    ? getContextualPlayerActions(selectedPlayer, player.id, game.config.initialHandSize)
+    : [];
+
   return (
     <main
+      className="game-page"
       onClick={(event) => {
         if (event.target instanceof Element && !event.target.closest("[data-player-context]")) {
           setSelectedPlayerId(null);
@@ -36,57 +49,93 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
         }
       }}
     >
-      <header>
-        <h1>Mao · Sala {room.code}</h1>
-        <button type="button" onClick={onLeave}>Salir</button>
-        <p>
-          Mazo: {game.config.deckMode === "random" ? "aleatorio" : "sin repetición"}
-          {" · "}
-          Cartas disponibles: {game.deckSize === null ? "ilimitadas" : game.deckSize}
-        </p>
+      <header className="page-header game-header">
+        <div>
+          <p className="eyebrow">Mesa abierta</p>
+          <h1>Mao <span className="room-code">/ {room.code}</span></h1>
+          <p className="game-meta">
+            {game.config.deckMode === "random" ? "Mazo aleatorio" : "Sin repetición"}
+            <span aria-hidden="true">·</span>
+            {game.deckSize === null ? "Cartas ilimitadas" : game.deckSize + " disponibles"}
+          </p>
+        </div>
+        <button className="quiet-button" type="button" onClick={onLeave}>Salir de la partida</button>
       </header>
-      <section aria-labelledby="table-heading">
-        <h2 id="table-heading">Mesa</h2>
-        <button
-          type="button"
-          aria-expanded={historyOpen}
-          aria-controls="table-history"
-          onClick={() => setHistoryOpen((open) => !open)}
-        >
-          {cardLabel(game.tableCard)} · {lastPlayer?.name ?? ""}
-        </button>
-        {historyOpen && (
-          <section id="table-history" aria-label="Historial de cartas jugadas">
-            <h3>Historial: ({game.tableHistory.length})</h3>
-            <ol>
-              {game.tableHistory.slice(-50).reverse().map((entry) => {
-                const owner = game.players.find((candidate) => candidate.id === entry.playerId);
-                return (
-                  <li key={entry.playId ?? "neutral"}>
-                    {cardLabel(entry.card)} — {owner?.name ?? "Carta inicial neutral"}
-                  </li>
-                );
-              })}
-            </ol>
-            {game.tableHistory.length > 50 && <p>Se muestran las últimas 50 jugadas.</p>}
-          </section>
-        )}
-        <button
-          type="button"
-          disabled={game.status !== "active" || recoveryPending}
-          onClick={() => onAction({
-            type: "draw-card",
-            playerId: player.id,
-            count: ownHand.length === 0 ? game.config.initialHandSize : 1
-          })}
-        >
-          Mazo
-        </button>
+
+      <section className="game-arena" aria-label="Mesa y jugadores">
+        <PlayerStatus
+          players={game.players}
+          presence={presence}
+          currentPlayerId={player.id}
+          selectedPlayerId={selectedPlayerId}
+          onSelectPlayer={(playerId) => {
+            setSelectedPlayerId(playerId);
+            setContextualAction(null);
+          }}
+        />
+        <section className="panel table-panel" aria-labelledby="table-heading">
+          <div className="table-caption">
+            <span className="table-mark" aria-hidden="true">M</span>
+            <h2 id="table-heading">Mao</h2>
+          </div>
+          <button
+            className="table-card-button"
+            type="button"
+            aria-expanded={historyOpen}
+            aria-controls="table-history"
+            onClick={() => setHistoryOpen((open) => !open)}
+            aria-label={game.tableCard ? "Ver historial. Carta superior: " + cardLabel(game.tableCard) : "Ver historial de la mesa"}
+          >
+            {game.tableCard ? (
+              <span className="playing-card table-playing-card" aria-hidden="true">
+                <span className="card-value">{game.tableCard.value}</span>
+                <span className="card-suit">{suitSymbols[game.tableCard.suit]}</span>
+                <span className="card-suit-name">{game.tableCard.suit}</span>
+              </span>
+            ) : <span className="empty-table">La mesa está vacía</span>}
+            <span className="last-play">{lastPlayer?.name ?? "Inicio de la partida"}</span>
+          </button>
+          <button
+            className="draw-button"
+            type="button"
+            disabled={game.status !== "active" || recoveryPending}
+            onClick={() => onAction({
+              type: "draw-card",
+              playerId: player.id,
+              count: ownHand.length === 0 ? game.config.initialHandSize : 1
+            })}
+          >
+            Robar del mazo
+          </button>
+          {historyOpen && (
+            <section className="history-panel" id="table-history" aria-label="Historial de cartas jugadas">
+              <h3>Historial ({game.tableHistory.length})</h3>
+              <ol>
+                {game.tableHistory.slice(-50).reverse().map((entry) => {
+                  const owner = game.players.find((candidate) => candidate.id === entry.playerId);
+                  return (
+                    <li key={entry.playId ?? "neutral"}>
+                      {cardLabel(entry.card)} — {owner?.name ?? "Carta inicial"}
+                    </li>
+                  );
+                })}
+              </ol>
+              {game.tableHistory.length > 50 && <p>Se muestran las últimas 50 jugadas.</p>}
+            </section>
+          )}
+        </section>
       </section>
-      <section aria-labelledby="hand-heading">
-        <h2 id="hand-heading">Tu mano ({ownHand.length})</h2>
-        {ownHand.length === 0 ? <p>No tenés cartas en la mano.</p> : (
-          <ul>
+
+      <section className="panel hand-panel" aria-labelledby="hand-heading">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">Tu zona</p>
+            <h2 id="hand-heading">Tu mano <span className="hand-count">{ownHand.length}</span></h2>
+          </div>
+          <p className="hand-hint">Elegí cualquier carta para jugarla.</p>
+        </div>
+        {ownHand.length === 0 ? <p className="empty-hand">No tenés cartas. Robá del mazo para continuar.</p> : (
+          <ul className="hand-list">
             {ownHand.map((card, index) => (
               <li key={card.suit + "-" + card.value + "-" + index}>
                 <PlayingCard
@@ -98,52 +147,36 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
             ))}
           </ul>
         )}
-        {recoveryPending && <p role="status">La partida está pausada hasta resolver la penalización pendiente de recuperación.</p>}
+        {recoveryPending && <p className="game-notice" role="status">La partida está pausada hasta resolver la penalización pendiente de recuperación.</p>}
       </section>
-      <PlayerStatus
-        players={game.players}
-        presence={presence}
-        currentPlayerId={player.id}
-        selectedPlayerId={selectedPlayerId}
-        onSelectPlayer={(playerId) => {
-          setSelectedPlayerId(playerId);
-          setContextualAction(null);
-        }}
-      />
-      {game.status === "active" && selectedPlayerId && game.players.some((candidate) => candidate.id === selectedPlayerId) && (
-        <section data-player-context aria-label="Acciones del jugador seleccionado">
-          <h2>Acciones para {game.players.find((candidate) => candidate.id === selectedPlayerId).name}</h2>
-          {getContextualPlayerActions(
-            game.players.find((candidate) => candidate.id === selectedPlayerId),
-            player.id,
-            game.config.initialHandSize
-          ).includes("penalty") && (
+
+      {game.status === "active" && selectedPlayer && (
+        <section className="panel player-context" data-player-context aria-label="Acciones del jugador seleccionado">
+          <div>
+            <p className="eyebrow">Jugador seleccionado</p>
+            <h2>{selectedPlayer.name}</h2>
+          </div>
+          {selectedActions.includes("penalty") && (
             <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>
           )}
-          {getContextualPlayerActions(
-            game.players.find((candidate) => candidate.id === selectedPlayerId),
-            player.id,
-            game.config.initialHandSize
-          ).includes("card-return") && (
+          {selectedActions.includes("card-return") && (
             <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>
           )}
-          <button type="button" onClick={() => {
+          <button className="quiet-button" type="button" onClick={() => {
             setSelectedPlayerId(null);
             setContextualAction(null);
           }}>Cerrar</button>
         </section>
       )}
       {game.status === "active" && (
-        <>
-          <ProposalPanel
-            game={game}
-            currentPlayerId={player.id}
-            onAction={onAction}
-            targetPlayer={game.players.find((candidate) => candidate.id === selectedPlayerId)}
-            actionMode={contextualAction}
-            onCancel={() => setContextualAction(null)}
-          />
-        </>
+        <ProposalPanel
+          game={game}
+          currentPlayerId={player.id}
+          onAction={onAction}
+          targetPlayer={selectedPlayer}
+          actionMode={contextualAction}
+          onCancel={() => setContextualAction(null)}
+        />
       )}
     </main>
   );

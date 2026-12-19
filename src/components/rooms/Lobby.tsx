@@ -6,18 +6,21 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onK
   const inviteUrl = window.location.origin + "/" + room.code;
 
   return (
-    <main>
-      <header>
-        <h1>{room.code}</h1>
+    <main className="lobby-page">
+      <header className="page-header">
+        <div>
+          <p className="eyebrow">Sala de espera</p>
+          <h1>{room.code}</h1>
+        </div>
         <p><a href={inviteUrl}>{inviteUrl}</a></p>
       </header>
-      <section>
+      <section className="panel">
         <h2>Configuración</h2>
         <p>Modo de mazo: {room.config.deckMode === "random" ? "aleatorio" : "sin repetición"}</p>
         <p>Cartas iniciales: {room.config.initialHandSize ?? 5}</p>
         <p>Estado: {room.status === "waiting" ? "esperando jugadores" : "partida iniciada"}</p>
       </section>
-      <section>
+      <section className="panel">
         <h2>Jugadores ({room.players.length})</h2>
         <ul>
           {room.players.map((entry) => (
@@ -34,7 +37,7 @@ export function Lobby({ room, player, presence, onStart, onRefresh, onLeave, onK
         </ul>
       </section>
       {room.status === "waiting" && (
-        <section>
+        <section className="panel">
           {isHost
             ? <button type="button" onClick={onStart} disabled={busy || room.players.length < 2}>Iniciar partida</button>
             : <p>Esperando a que el anfitrión inicie la partida.</p>}

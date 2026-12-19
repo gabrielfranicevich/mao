@@ -183,7 +183,7 @@ test("creates rooms, joins with guest sessions, and starts games", async () => {
   assert.equal(allowed.status, 200);
 });
 
-test("serves the React application shell and compiled browser entry point", async () => {
+test("serves the React application shell, stylesheet, and compiled browser entry point", async () => {
   const response = await fetch(baseUrl);
   const body = await response.text();
 
@@ -195,7 +195,13 @@ test("serves the React application shell and compiled browser entry point", asyn
   assert.equal(roomRouteResponse.status, 200);
   assert.match(roomRouteBody, /id="root"/);
   assert.match(body, /<script type="module" crossorigin src="\/assets\/[^"]+\.js"><\/script>/);
-  assert.doesNotMatch(body, /<style|\.css/);
+  assert.match(body, /<link rel="stylesheet" crossorigin href="\/assets\/[^"]+\.css">/);
+
+  const stylePath = body.match(/href="([^"]+\.css)"/)?.[1];
+  assert.ok(stylePath);
+  const styleResponse = await fetch(baseUrl + stylePath);
+  assert.equal(styleResponse.status, 200);
+  assert.match(await styleResponse.text(), /\.app-shell/);
 
   const scriptPath = body.match(/src="([^"]+\.js)"/)?.[1];
   assert.ok(scriptPath);

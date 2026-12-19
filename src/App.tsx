@@ -262,8 +262,8 @@ export function App() {
   }, []);
 
   return (
-    <>
-      {message && <p role="alert">{message}</p>}
+    <div className="app-shell">
+      {message && <p className="app-alert" role="alert">{message}</p>}
       {!room || !player
         ? playerName
           ? route === "/list"
@@ -309,6 +309,6 @@ export function App() {
               onKick={kickPlayer}
               busy={busy}
             />}
-    </>
+    </div>
   );
 }

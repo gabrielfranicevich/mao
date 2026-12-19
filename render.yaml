@@ -3,6 +3,8 @@ services:
     name: mao
     runtime: node
     plan: free
+    autoDeployTrigger: checksPass
+    healthCheckPath: /health
     buildCommand: pnpm install --frozen-lockfile && pnpm build
     startCommand: pnpm start
     envVars:

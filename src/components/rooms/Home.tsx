@@ -4,13 +4,9 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
   const [draftName, setDraftName] = useState(name);
   const [deckMode, setDeckMode] = useState("non-repeating");
   const [initialHandSize, setInitialHandSize] = useState(5);
-  const [code, setCode] = useState(inviteCode ?? "");
+  const [code, setCode] = useState("");
   const [showSettings, setShowSettings] = useState(false);
   const [editingName, setEditingName] = useState(false);
-
-  useEffect(() => {
-    if (inviteCode) setCode(inviteCode);
-  }, [inviteCode]);
 
   useEffect(() => {
     setDraftName(name);
@@ -148,16 +144,19 @@ export function Home({ name, onNameChange, onCreate, onJoin, onShowList, busy, i
       </section>
       <section className="panel" aria-labelledby="join-room-heading">
         <h2 id="join-room-heading">Unirse a partida</h2>
-        <div>
-          <button type="button" onClick={join} disabled={busy}>Unirse</button>
+        <form onSubmit={(event) => { event.preventDefault(); join(); }}>
           <input
             aria-label="Código de partida"
+            name="room-code"
+            autoComplete="off"
+            spellCheck={false}
             value={code}
             onChange={(event) => setCode(event.target.value.toUpperCase())}
             maxLength={8}
             placeholder="Código de partida"
           />
-        </div>
+          <button type="submit" disabled={busy}>Unirse</button>
+        </form>
       </section>
     </main>
   );

@@ -394,3 +394,208 @@ p { color: var(--muted); line-height: 1.55; }
 .player-popover-content .proposals-panel form { display: grid; gap: 7px; }
 .player-popover-content .proposals-panel label { display: grid; gap: 4px; font-size: .8rem; }
 .player-popover-content .proposals-panel input { min-width: 0; }
+
+
+.game-page {
+  height: calc(100dvh - 28px);
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+.app-shell:has(.game-page) {
+  width: min(100% - 24px, 1440px);
+  height: 100dvh;
+  padding: 10px 0;
+  overflow: hidden;
+}
+.game-header {
+  align-items: center;
+  padding: 0 4px;
+}
+.game-header > div { margin-right: auto; }
+.game-header h1 { margin-bottom: 2px; }
+.game-header .eyebrow { margin-bottom: 2px; }
+.game-header .game-meta { margin-bottom: 0; }
+.game-header > .quiet-button { margin-left: auto; }
+.game-arena {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: 34% / 12%;
+}
+.players-ring {
+  z-index: 2;
+  pointer-events: none;
+}
+.player-seat { pointer-events: auto; }
+.table-panel {
+  top: 39%;
+  width: min(42%, 360px);
+  min-height: 0;
+  padding: 10px;
+  gap: 6px;
+}
+.table-card-row { gap: 12px; }
+.table-card-button { min-height: 132px; }
+.draw-button { flex-basis: 76px; width: 76px; height: 116px; }
+.hand-panel {
+  position: absolute;
+  z-index: 3;
+  right: 18px;
+  bottom: 10px;
+  left: 18px;
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  max-height: 31%;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: rgba(7, 42, 30, .78);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, .18);
+}
+.hand-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #e9dfc5;
+  font-size: .72rem;
+}
+.hand-heading h2 {
+  margin: 0;
+  color: #f4edda;
+  font: 600 .9rem "Aptos", sans-serif;
+}
+.hand-heading > span { color: #c5d3c6; }
+.hand-list {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  max-width: 100%;
+  margin: 0;
+  padding: 3px 2px 7px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+}
+.hand-list li { flex: 0 0 auto; }
+.hand-list .playing-card {
+  width: 58px;
+  height: 89px;
+  min-height: 89px;
+  padding: 2px;
+}
+.hand-list .playing-card:hover:not(:disabled) { transform: translateY(-3px); }
+.empty-hand { margin: 2px 0; color: #e4e8dc; text-align: center; font-size: .8rem; }
+.game-notice {
+  position: absolute;
+  z-index: 4;
+  right: 24px;
+  bottom: calc(31% + 18px);
+  left: 24px;
+  margin: 0;
+  padding: 6px 10px;
+  color: #4b3d21;
+  font-size: .75rem;
+}
+.history-panel {
+  position: absolute;
+  z-index: 8;
+  top: auto;
+  bottom: 18px;
+  left: 50%;
+  width: min(390px, calc(100vw - 32px));
+  max-height: min(45dvh, 280px);
+  transform: translate(-50%, 0);
+}
+.player-popover-portal {
+  z-index: 1200;
+  max-height: 82dvh;
+  overflow: auto;
+}
+.player-popover-content {
+  max-height: 82dvh;
+  overflow: auto;
+}
+.player-popover-content .proposal-form {
+  display: grid;
+  gap: 7px;
+}
+.player-popover-content .proposal-form h3 {
+  margin: 0;
+  font-size: .9rem;
+}
+.player-popover-content .proposal-form form {
+  display: grid;
+  gap: 7px;
+}
+.player-popover-content .proposal-form label {
+  display: grid;
+  gap: 4px;
+  font-size: .78rem;
+}
+.player-popover-content .proposal-form input { min-width: 0; }
+.pending-proposals-popover {
+  position: fixed;
+  z-index: 1300;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  gap: 8px;
+  width: min(330px, calc(100vw - 24px));
+  max-height: 70dvh;
+  overflow: auto;
+  padding: 10px;
+  border: 1px solid #cfc6ae;
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+  box-shadow: 0 10px 32px rgba(0, 0, 0, .28);
+}
+.pending-proposals-popover section {
+  display: grid;
+  gap: 5px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fffdf7;
+}
+.pending-proposals-popover p { margin: 0; font-size: .8rem; }
+.pending-proposals-popover section > div { display: flex; gap: 7px; }
+.pending-proposals-popover button { min-height: 32px; padding: 5px 9px; font-size: .76rem; }
+.pending-proposals-popover button:first-child { color: white; border-color: var(--felt); background: var(--felt); }
+@media (max-width: 760px) {
+  .app-shell:has(.game-page) { width: calc(100% - 12px); padding: 6px 0; }
+  .game-page { height: calc(100dvh - 12px); gap: 5px; }
+  .game-header { padding: 0 2px; }
+  .game-header h1 { font-size: 1.8rem; }
+  .game-header .game-meta { font-size: .68rem; gap: 5px; }
+  .game-header .quiet-button { min-height: 32px; padding: 5px 8px; font-size: .7rem; }
+  .game-arena { min-height: 0; border-width: 5px; border-radius: 22% / 7%; }
+  .table-panel { top: 37%; width: 56%; min-height: 0; padding: 7px; }
+  .table-caption h2 { font-size: .85rem; }
+  .table-card-row { gap: 7px; }
+  .table-card-button { width: 76px; min-height: 108px; flex-basis: 76px; }
+  .table-card-button .playing-card { width: 62px; height: 94px; min-height: 94px; }
+  .draw-button { width: 58px; height: 90px; min-height: 90px; flex-basis: 58px; padding: 2px; }
+  .player-seat { width: clamp(96px, 28vw, 130px); padding: 6px 7px; }
+  .seat-name { font-size: .72rem; }
+  .seat-cards { font-size: .62rem; }
+  .hand-panel { right: 8px; bottom: 7px; left: 8px; max-height: 32%; padding: 5px; }
+  .hand-list { justify-content: flex-start; gap: 5px; }
+  .hand-list .playing-card { width: 48px; height: 74px; min-height: 74px; }
+  .hand-heading h2 { font-size: .76rem; }
+  .hand-heading { font-size: .64rem; }
+}
+@media (max-height: 650px) {
+  .app-shell:has(.game-page) { padding: 4px 0; }
+  .game-page { height: calc(100dvh - 8px); }
+  .game-header h1 { font-size: 1.6rem; }
+  .game-arena { border-width: 4px; }
+  .table-panel { top: 35%; }
+  .hand-panel { max-height: 29%; }
+  .hand-list .playing-card { width: 42px; height: 64px; min-height: 64px; }
+}

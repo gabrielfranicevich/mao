@@ -5,6 +5,7 @@ import { PlayingCard } from "./Card";
 import { cardImagePath } from "../../services/cards/card-assets";
 import { PlayerStatus } from "./PlayerStatus";
 import { ProposalPanel } from "./ProposalPanel";
+import { PendingProposals } from "./PendingProposals";
 
 export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -21,7 +22,6 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
   const recoveryPending = game.proposals.some((proposal) =>
     proposal.kind === "penalty" && proposal.status === "pending" && proposal.recoverPlayedCard
   );
-
   const selectedPlayer = game.players.find((candidate) => candidate.id === selectedPlayerId);
   const selectedActions = selectedPlayer
     ? getContextualPlayerActions(selectedPlayer, player.id, game.config.initialHandSize)
@@ -40,6 +40,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
         if (event.key === "Escape") {
           setSelectedPlayerId(null);
           setContextualAction(null);
+          setHistoryOpen(false);
         }
       }}
     >
@@ -63,7 +64,7 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
           currentPlayerId={player.id}
           selectedPlayerId={selectedPlayerId}
           popover={game.status === "active" && selectedPlayer ? (
-            <div className="player-popover-content" data-player-context>
+            <div className="player-popover-content">
               <strong>{selectedPlayer.name}</strong>
               {selectedActions.includes("penalty") && <button type="button" onClick={() => setContextualAction("penalty")}>Penalizar</button>}
               {selectedActions.includes("card-return") && <button type="button" onClick={() => setContextualAction("card-return")}>Apiadarse</button>}
@@ -127,47 +128,44 @@ export function GameTable({ game, room, player, presence, onAction, onLeave }) {
           {historyOpen && (
             <section className="history-panel" id="table-history" aria-label="Historial de cartas jugadas">
               <h3>Historial ({game.tableHistory.length})</h3>
-              <ol>
-                {game.tableHistory.slice(-50).reverse().map((entry) => {
-                  const owner = game.players.find((candidate) => candidate.id === entry.playerId);
-                  return (
-                    <li key={entry.playId ?? "neutral"}>
-                      {cardLabel(entry.card)}{owner?.name ? " - " + owner.name : ""}
-                    </li>
-                  );
-                })}
-              </ol>
+              {game.tableHistory.length === 0 ? <p>Todavía no se jugaron cartas.</p> : (
+                <ol>
+                  {game.tableHistory.slice(-50).reverse().map((entry) => {
+                    const owner = game.players.find((candidate) => candidate.id === entry.playerId);
+                    return (
+                      <li key={entry.playId ?? "neutral"}>
+                        {cardLabel(entry.card)}{owner?.name ? " - " + owner.name : ""}
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
               {game.tableHistory.length > 50 && <p>Se muestran las últimas 50 jugadas.</p>}
             </section>
           )}
         </section>
-      </section>
-
-      <section className="panel hand-panel" aria-labelledby="hand-heading">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Tu zona</p>
+        <section className="hand-panel" aria-labelledby="hand-heading">
+          <div className="hand-heading">
             <h2 id="hand-heading">Tu mano <span className="hand-count">{ownHand.length}</span></h2>
+            <span>Elegí una carta para jugarla</span>
           </div>
-          <p className="hand-hint">Elegí cualquier carta para jugarla.</p>
-        </div>
-        {ownHand.length === 0 ? <p className="empty-hand">No tenés cartas. Robá del mazo para continuar.</p> : (
-          <ul className="hand-list">
-            {ownHand.map((card, index) => (
-              <li key={card.suit + "-" + card.value + "-" + index}>
-                <PlayingCard
-                  card={card}
-                  disabled={game.status !== "active" || recoveryPending}
-                  onClick={() => playCard(card)}
-                />
-              </li>
-            ))}
-          </ul>
-        )}
+          {ownHand.length === 0 ? <p className="empty-hand">Sin cartas. Robá del mazo.</p> : (
+            <ul className="hand-list">
+              {ownHand.map((card, index) => (
+                <li key={card.suit + "-" + card.value + "-" + index}>
+                  <PlayingCard
+                    card={card}
+                    disabled={game.status !== "active" || recoveryPending}
+                    onClick={() => playCard(card)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
         {recoveryPending && <p className="game-notice" role="status">La partida está pausada hasta resolver la penalización pendiente de recuperación.</p>}
       </section>
-
-
+      <PendingProposals game={game} currentPlayerId={player.id} onAction={onAction} />
     </main>
   );
 }

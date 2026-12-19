@@ -62,8 +62,8 @@ export function App() {
     disconnect();
     const socket = io({
       auth: { token: nextToken, roomId: nextRoomId },
-      transports: ["polling"],
-      upgrade: false,
+      transports: ["websocket", "polling"],
+      tryAllTransports: true,
       reconnection: true,
       reconnectionAttempts: Infinity
     });

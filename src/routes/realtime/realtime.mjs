@@ -93,14 +93,16 @@ export function createRealtimeServer(server, dependencies) {
   }
 
   async function emitGameState(roomId) {
-    const game = await loadRoomGame(roomId);
-    if (!game) return;
-    const sockets = await io.in(roomId).fetchSockets();
+    const [room, game] = await Promise.all([
+      roomService.get(roomId),
+      loadRoomGame(roomId)
+    ]);
+    if (!room || !game) return;
     const publicState = publicGameState(game);
-    for (const socket of sockets) {
-      socket.emit("game:state", {
+    for (const player of room.players) {
+      io.to(player.id).emit("game:state", {
         public: publicState,
-        private: privatePlayerState(game, socket.data.player.id)
+        private: privatePlayerState(game, player.id)
       });
     }
   }
@@ -135,7 +137,7 @@ export function createRealtimeServer(server, dependencies) {
 
   io.on("connection", (socket) => {
     const { roomId, player } = socket.data;
-    Promise.resolve(socket.join(roomId)).then(async () => {
+    Promise.resolve(socket.join([roomId, player.id])).then(async () => {
       socket.on("game:action", async (payload, acknowledge) => {
         const respond = typeof acknowledge === "function" ? acknowledge : () => {};
         const parsed = dependencies.actionSchema.safeParse(payload);
@@ -155,8 +157,8 @@ export function createRealtimeServer(server, dependencies) {
             dependencies.executeAction(game, parsed.data);
             dependencies.games.set(game.id, game);
           });
-          respond({ ok: true });
           await emitGameState(roomId);
+          respond({ ok: true });
         } catch (error) {
           respond({ ok: false, error: error.message });
         }

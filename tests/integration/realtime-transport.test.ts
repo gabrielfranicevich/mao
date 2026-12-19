@@ -40,22 +40,21 @@ function waitForEvent(socket, event) {
   });
 }
 
-function createSocket(session) {
+function createSocket(session, transports = ["polling"]) {
   return io(baseUrl, {
     autoConnect: false,
     auth: { token: session.token, roomId: session.room.id },
-    transports: ["polling"],
-    upgrade: false,
+    transports,
+    tryAllTransports: true,
     reconnection: false
   });
 }
 
-test("synchronizes presence and game actions over HTTP long-polling", async () => {
-  const host = await createRoom("Polling host");
+async function startRoom(host, guestName) {
   const joinResponse = await fetch(baseUrl + "/api/rooms/" + host.room.code + "/join", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ name: "Polling guest" })
+    body: JSON.stringify({ name: guestName })
   });
   assert.equal(joinResponse.status, 200);
   const guest = await joinResponse.json();
@@ -65,8 +64,12 @@ test("synchronizes presence and game actions over HTTP long-polling", async () =
     headers: { authorization: "Bearer " + host.token }
   });
   assert.equal(startResponse.status, 201);
-  const started = await startResponse.json();
+  return { guest, started: await startResponse.json() };
+}
 
+test("synchronizes presence and game actions over HTTP long-polling", async () => {
+  const host = await createRoom("Polling host");
+  const { guest, started } = await startRoom(host, "Polling guest");
   const hostSocket = createSocket(host);
   const guestSocket = createSocket(guest);
 
@@ -102,6 +105,43 @@ test("synchronizes presence and game actions over HTTP long-polling", async () =
     assert.equal(hostState.public.id, started.game.id);
     assert.equal(hostSocket.io.engine.transport.name, "polling");
     assert.equal(guestSocket.io.engine.transport.name, "polling");
+  } finally {
+    hostSocket.disconnect();
+    guestSocket.disconnect();
+  }
+});
+
+test("uses WebSocket for low-latency draws and sends private updates to each player", async () => {
+  const host = await createRoom("WebSocket host");
+  const { guest } = await startRoom(host, "WebSocket guest");
+  const hostSocket = createSocket(host, ["websocket", "polling"]);
+  const guestSocket = createSocket(guest, ["websocket", "polling"]);
+
+  try {
+    const hostInitialState = waitForEvent(hostSocket, "game:state");
+    hostSocket.connect();
+    const hostSnapshot = await hostInitialState;
+
+    const guestInitialState = waitForEvent(guestSocket, "game:state");
+    guestSocket.connect();
+    const guestSnapshot = await guestInitialState;
+
+    assert.equal(hostSocket.io.engine.transport.name, "websocket");
+    assert.equal(guestSocket.io.engine.transport.name, "websocket");
+
+    const hostUpdate = waitForEvent(hostSocket, "game:state");
+    const guestUpdate = waitForEvent(guestSocket, "game:state");
+    const result = await guestSocket.emitWithAck("game:action", {
+      type: "draw-card",
+      playerId: guest.player.id,
+      count: 1
+    });
+
+    assert.deepEqual(result, { ok: true });
+    const [hostState, guestState] = await Promise.all([hostUpdate, guestUpdate]);
+    assert.equal(guestState.private.hand.length, guestSnapshot.private.hand.length + 1);
+    assert.equal(hostState.public.players.find((player) => player.id === guest.player.id).handCount, guestSnapshot.private.hand.length + 1);
+    assert.equal(hostState.private.hand.length, hostSnapshot.private.hand.length);
   } finally {
     hostSocket.disconnect();
     guestSocket.disconnect();

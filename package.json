@@ -9,15 +9,13 @@
   },
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build && node --check src/server.mjs && node --check src/routes/http/app.mjs && node --check src/routes/realtime/realtime.mjs && node --experimental-strip-types --check src/services/cards/cards.ts && node --experimental-strip-types --check src/services/game/models.ts && node --experimental-strip-types --check src/services/cards/random.ts && node --experimental-strip-types --check src/services/cards/deck.ts && node --experimental-strip-types --check src/services/cards/hands.ts && node --experimental-strip-types --check src/services/game/game.ts && node --experimental-strip-types --check src/services/game/actions.ts && node --experimental-strip-types --check src/services/penalties/penalties.ts && node --experimental-strip-types --check src/services/mercy/mercy.ts && node --experimental-strip-types --check src/services/game/lifecycle.ts && node --experimental-strip-types --check src/database/schema.ts && node --experimental-strip-types --check src/database/database.ts && node --experimental-strip-types --check src/services/rooms/room-service.ts",
+    "build": "vite build && node --check src/server.mjs && node --check src/routes/http/app.mjs && node --check src/routes/realtime/realtime.mjs && node --experimental-strip-types --check src/services/cards/cards.ts && node --experimental-strip-types --check src/services/game/models.ts && node --experimental-strip-types --check src/services/cards/random.ts && node --experimental-strip-types --check src/services/cards/deck.ts && node --experimental-strip-types --check src/services/cards/hands.ts && node --experimental-strip-types --check src/services/game/game.ts && node --experimental-strip-types --check src/services/game/actions.ts && node --experimental-strip-types --check src/services/penalties/penalties.ts && node --experimental-strip-types --check src/services/mercy/mercy.ts && node --experimental-strip-types --check src/services/game/lifecycle.ts && node --experimental-strip-types --check src/services/rooms/room-service.ts",
     "start": "node --experimental-strip-types src/server.mjs",
     "test": "node --experimental-strip-types --test tests/unit/*.test.ts tests/integration/*.test.ts"
   },
   "dependencies": {
     "fastify": "^5.2.1",
     "zod": "^3.24.2",
-    "drizzle-orm": "^0.39.3",
-    "pg": "^8.13.3",
     "socket.io": "^4.8.1",
     "socket.io-client": "^4.8.1",
     "react": "^19.0.0",

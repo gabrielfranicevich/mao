@@ -1,6 +1,5 @@
 import Fastify from "fastify";
 import { z } from "zod";
-import { initializeDatabase, loadGame, loadGames, persistGame, updateGameTransaction } from "../../database/database.ts";
 import { RoomService } from "../../services/rooms/room-service.ts";
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
@@ -186,22 +185,14 @@ export async function createApp(options = {}) {
   const games = new Map();
   const queues = new Map();
   const directGamesEnabled = process.env.MAO_ENABLE_DIRECT_GAMES === "true" && process.env.NODE_ENV !== "production";
-  const database = options.database ?? (process.env.DATABASE_URL
-    ? await initializeDatabase(process.env.DATABASE_URL)
-    : null);
-
-  const roomService = new RoomService(database);
+  const roomService = new RoomService();
 
   const io = createRealtimeServer(app.server, {
     roomService,
     actionSchema,
     executeAction,
-    database,
     games,
-    getGame: async (gameId) => database
-      ? loadGame(database.pool, gameId)
-      : games.get(gameId) ?? null,
-    updateGameTransaction,
+    getGame: async (gameId) => games.get(gameId) ?? null,
     enqueue
   });
   app.io = io;
@@ -210,10 +201,6 @@ export async function createApp(options = {}) {
     io.engine.close();
   });
 
-  if (database) {
-    for (const game of await loadGames(database.db)) games.set(game.id, game);
-    app.addHook("onClose", async () => database.pool.end());
-  }
 
   function enqueue(gameId, operation) {
     const previous = queues.get(gameId) ?? Promise.resolve();
@@ -231,7 +218,7 @@ export async function createApp(options = {}) {
   app.get("/api/health", async () => ({
     status: "ok",
     service: "mao",
-    persistence: database ? "postgres" : "memory"
+    persistence: "memory"
   }));
 
 
@@ -272,8 +259,7 @@ export async function createApp(options = {}) {
       return reply.code(403).send({ error: "Player does not belong to this room" });
     }
     const gameId = await roomService.getGameId(room.id);
-    const game = gameId ? (database ? await loadGame(database.pool, gameId) : games.get(gameId)) : null;
-    if (game) games.set(game.id, game);
+    const game = gameId ? games.get(gameId) ?? null : null;
     return roomStateResponseSchema.parse({ room, game: game ? serializeGame(game, player.id) : null, player });
   });
 
@@ -290,8 +276,7 @@ export async function createApp(options = {}) {
         config: activeRoom.config
       });
       games.set(game.id, game);
-      if (database) await persistGame(database.db, game, room.id);
-      else await roomService.attachGame(room.id, game.id);
+      await roomService.attachGame(room.id, game.id);
       await io.broadcastRoomUpdate(room.id);
       await io.broadcastGameState(room.id);
       return reply.code(201).send(roomStartResponseSchema.parse({ room: activeRoom, game: serializeGame(game, player.id) }));
@@ -314,7 +299,6 @@ export async function createApp(options = {}) {
         config: parsed.data.config
       });
       games.set(game.id, game);
-      if (database) await persistGame(database.db, game);
       return reply.code(201).send(serializeGame(game));
     } catch (error) {
       return reply.code(422).send({ error: error.message });
@@ -322,8 +306,7 @@ export async function createApp(options = {}) {
   });
 
   app.get("/api/games/:id", async (request, reply) => {
-    let game = games.get(request.params.id);
-    if (database) game = await loadGame(database.pool, request.params.id);
+    const game = games.get(request.params.id);
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
@@ -346,8 +329,7 @@ export async function createApp(options = {}) {
       return reply.code(422).send({ error: parsed.error.issues[0]?.message ?? "Invalid game action" });
     }
 
-    let game = games.get(request.params.id);
-    if (database) game = await loadGame(database.pool, request.params.id);
+    const game = games.get(request.params.id);
     if (!game) return reply.code(404).send({ error: "Game not found" });
     games.set(game.id, game);
     const roomId = await roomService.findRoomForGame(game.id);
@@ -366,14 +348,7 @@ export async function createApp(options = {}) {
 
     try {
       return await enqueue(game.id, async () => {
-        if (database) {
-          game = await updateGameTransaction(database.pool, game.id, (current) => {
-            executeAction(current, parsed.data);
-          }, parsed.data);
-          games.set(game.id, game);
-        } else {
-          executeAction(game, parsed.data);
-        }
+        executeAction(game, parsed.data);
         if (roomId) await io.broadcastGameState(roomId);
         return serializeGame(game, viewerId);
       });
